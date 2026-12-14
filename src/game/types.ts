@@ -7,16 +7,34 @@ export interface Point {
 
 export type MapId =
   | 'dorm_courtyard'
+  | 'dorm_rooftop'
+  | 'canteen_hall'
+  | 'cafe_1958'
   | 'emerald_lake'
+  | 'yexi_zigzag'
+  | 'teach3_1f'
+  | 'teach3_2f'
   | 'math_plaza'
+  | 'synchrotron_ring'
+  | 'library_tower'
+  | 'quantum_lab'
   | 'alchemy_maze'
+  | 'jinzhai_tunnel'
+  | 'sports_arena'
   | 'sakura_tower'
+  | 'sakura_cat_garden'
+  | 'water_hall'
   | 'grand_hall';
+
+export type MapRegion = 'west' | 'mid' | 'east';
 
 export type BiomeTheme =
   | 'morning_dorm'
+  | 'night_rooftop'
+  | 'warm_cafe'
   | 'emerald_lake'
   | 'math_plaza'
+  | 'quantum_lab'
   | 'alchemy_lab'
   | 'sakura_track'
   | 'celestial_hall';
@@ -34,10 +52,13 @@ export type TileKind =
   | 'gate_closed'
   | 'gate_open'
   | 'switch'
+  | 'warp_a'
+  | 'warp_b'
   | 'portal'
   | 'podium'
   | 'cat'
   | 'coffee'
+  | 'soup'
   | 'shrine';
 
 export type OverlayKind = 'none' | 'heated' | 'bio' | 'electrified';
@@ -58,12 +79,20 @@ export interface PortalDef {
 
 export interface MapInteractableDef {
   id: string;
-  kind: 'cat' | 'coffee' | 'shrine' | 'podium' | 'sign';
+  kind: 'cat' | 'coffee' | 'soup' | 'shrine' | 'podium' | 'sign';
   x: number;
   y: number;
   name: string;
   description: string;
   classLevelIndex?: number;
+}
+
+export interface QuantumWarpPair {
+  id: string;
+  label: string;
+  a: Point;
+  b: Point;
+  color: string;
 }
 
 export interface MembraneSpawnDef {
@@ -77,7 +106,7 @@ export interface MembraneSpawnDef {
   isBoss?: boolean;
   floating?: boolean;
   speed?: number;
-  bossKind?: 'bio' | 'math' | 'chem' | 'track' | 'shaoyuan';
+  bossKind?: 'bio' | 'math' | 'chem' | 'track' | 'shaoyuan' | 'ddl' | 'ring' | 'sports' | 'defense';
   aiStyle: 'chaser' | 'slammer' | 'sniper' | 'sprinter' | 'boss_bio' | 'boss_math' | 'boss_chem' | 'boss_track' | 'boss_shaoyuan';
 }
 
@@ -91,6 +120,8 @@ export interface CrateSpawnDef {
 export interface MapDefinition {
   id: MapId;
   name: string;
+  shortName: string;
+  region: MapRegion;
   subtitle: string;
   biome: BiomeTheme;
   width: number;
@@ -101,9 +132,10 @@ export interface MapDefinition {
   interactables: MapInteractableDef[];
   membranes: MembraneSpawnDef[];
   crates: CrateSpawnDef[];
-  /** Optional world atlas layout coordinates (0..100) */
+  warps?: QuantumWarpPair[];
+  /** World atlas layout coordinates (0..100) */
   atlasPos: Point;
-  /** Optional map-specific gate links: stepping or placing a crate on any switch opens all closed gates on this map */
+  /** Stepping or placing a crate on any switch opens all closed gates on this map */
   hasSwitchPuzzle?: boolean;
 }
 
@@ -198,7 +230,7 @@ export interface MembraneEntity {
   isBoss: boolean;
   floating: boolean;
   speed: number;
-  bossKind?: 'bio' | 'math' | 'chem' | 'track' | 'shaoyuan';
+  bossKind?: 'bio' | 'math' | 'chem' | 'track' | 'shaoyuan' | 'ddl' | 'ring' | 'sports' | 'defense';
   aiStyle: MembraneSpawnDef['aiStyle'];
   defeated: boolean;
   status: StatusEffects;
@@ -264,6 +296,7 @@ export type SfxId =
   | 'step'
   | 'bike'
   | 'portal'
+  | 'warp'
   | 'math'
   | 'swap'
   | 'push'

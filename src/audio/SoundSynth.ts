@@ -64,6 +64,10 @@ export class SoundSynth {
         this.tone(420, 760, 0.18, 'sine', 0.22);
         this.tone(630, 990, 0.18, 'triangle', 0.16, 0.06);
         break;
+      case 'warp':
+        this.tone(580, 1240, 0.14, 'sine', 0.22);
+        this.tone(920, 1680, 0.16, 'triangle', 0.18, 0.04);
+        break;
       case 'math':
         this.tone(540, 880, 0.12, 'sine', 0.22);
         this.tone(880, 1180, 0.1, 'triangle', 0.15, 0.05);

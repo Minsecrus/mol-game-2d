@@ -8,12 +8,14 @@ import {
   calcWeightedGpa,
 } from '@/game/data';
 import { TacticalGridEngine } from '@/game/engine';
-import { MAP_DEFINITIONS, MAP_ORDER, isTileWalkable, parseMapTiles } from '@/game/maps';
+import { ALL_BOSS_CATALOG, MAP_DEFINITIONS, MAP_ORDER, isTileWalkable, parseMapTiles } from '@/game/maps';
 import { createDefaultProfile } from '@/game/save';
 import type { MapId } from '@/game/types';
 
 describe('Fictional Grid Maps Integrity & Topology', () => {
-  it('validates exact ASCII dimensions, spawns, portals, crates, and podiums for all 6 maps', () => {
+  it('validates exact ASCII dimensions, spawns, portals, warps, crates, and podiums for all 19 maps', () => {
+    expect(MAP_ORDER.length).toBe(19);
+    expect(ALL_BOSS_CATALOG.length).toBe(9);
     for (const id of MAP_ORDER) {
       const def = MAP_DEFINITIONS[id];
       expect(def.ascii.length, `${id} height`).toBe(def.height);
@@ -23,6 +25,13 @@ describe('Fictional Grid Maps Integrity & Topology', () => {
 
       const tiles = parseMapTiles(def);
       expect(isTileWalkable(tiles[def.defaultSpawn.y][def.defaultSpawn.x]), `${id} defaultSpawn`).toBe(true);
+
+      for (const w of def.warps ?? []) {
+        const ta = tiles[w.a.y][w.a.x];
+        const tb = tiles[w.b.y][w.b.x];
+        expect(ta === 'warp_a' || ta === 'warp_b', `${id} warp ${w.id} A`).toBe(true);
+        expect(tb === 'warp_a' || tb === 'warp_b', `${id} warp ${w.id} B`).toBe(true);
+      }
 
       for (const p of def.portals) {
         expect(tiles[p.y][p.x], `${id} portal at (${p.x},${p.y})`).toBe('portal');
@@ -282,5 +291,76 @@ describe('Rewritten Grid Tactical Rules & Combat Combos', () => {
     expect(engine.movePlayer('right')).toBe(true);
     expect(engine.phase).toBe('class_clear');
     expect(engine.save.completedLevels).toContain(0);
+  });
+
+  it('enforces iconic Teach 3 1F 3A/3B disconnection requiring crossing via 2F skybridge', () => {
+    const def = MAP_DEFINITIONS.teach3_1f;
+    const tiles = parseMapTiles(def);
+    const seen = new Set<string>(['2,8']);
+    const q = [{ x: 2, y: 8 }];
+    while (q.length > 0) {
+      const cur = q.shift()!;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = cur.x + dx;
+        const ny = cur.y + dy;
+        const key = `${nx},${ny}`;
+        if (nx >= 0 && ny >= 0 && nx < def.width && ny < def.height && !seen.has(key) && isTileWalkable(tiles[ny][nx])) {
+          seen.add(key);
+          q.push({ x: nx, y: ny });
+        }
+      }
+    }
+    // 3A west side reaches 3A stair (5,3) but NEVER directly reaches 3B east side (23,8)!
+    expect(seen.has('5,3')).toBe(true);
+    expect(seen.has('23,8')).toBe(false);
+
+    // Climbing 3A stair transitions cleanly onto teach3_2f
+    const engine = new TacticalGridEngine();
+    engine.startNewGame(createDefaultProfile(), 'freeroam');
+    engine.fastTravel('teach3_1f');
+    engine.player.x = 6;
+    engine.player.y = 3;
+    expect(engine.movePlayer('left')).toBe(true);
+    expect(engine.currentMapId).toBe('teach3_2f');
+  });
+
+  it('teleports both player and pushed membranes across Quantum Lab entangled warp pads', () => {
+    const engine = new TacticalGridEngine();
+    engine.startNewGame(createDefaultProfile(), 'freeroam');
+    engine.fastTravel('quantum_lab');
+    const map = engine.currentMap;
+
+    // Step player onto warp α (5,8) -> warps to (18,3)!
+    engine.player.x = 4;
+    engine.player.y = 8;
+    expect(engine.movePlayer('right')).toBe(true);
+    expect(engine.player.x).toBe(18);
+    expect(engine.player.y).toBe(3);
+
+    // Push a membrane onto warp α (5,8) -> membrane warps to (18,3) once player steps aside!
+    engine.player.x = 7;
+    engine.player.y = 8;
+    const mem = map.membranes[0];
+    mem.x = 6;
+    mem.y = 8;
+    mem.hp = 60;
+    mem.maxHp = 60;
+    mem.defeated = false;
+    expect(engine.castSkill('mechanics', { x: 6, y: 8 })).toBe(true);
+    expect(mem.x).toBe(18);
+    expect(mem.y).toBe(3);
+  });
+
+  it('restores full HP and Focus at the Canteen free seaweed soup kiosk', () => {
+    const engine = new TacticalGridEngine();
+    engine.startNewGame(createDefaultProfile(), 'freeroam');
+    engine.fastTravel('canteen_hall');
+    engine.player.hp = 12;
+    engine.player.focus = 3;
+    engine.player.x = 5;
+    engine.player.y = 4;
+    expect(engine.movePlayer('up')).toBe(true); // steps onto soup at (5,3)
+    expect(engine.player.hp).toBe(engine.player.maxHp);
+    expect(engine.player.focus).toBe(engine.player.maxFocus);
   });
 });

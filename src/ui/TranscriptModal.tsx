@@ -1,19 +1,12 @@
 import React from 'react';
 import { DEPTS, SUBJECTS, calcSkillCost, calcSkillRange } from '@/game/data';
+import { ALL_BOSS_CATALOG } from '@/game/maps';
 import type { HudSnapshot } from '@/game/types';
 
 interface TranscriptModalProps {
   hud: HudSnapshot;
   onClose: () => void;
 }
-
-const BOSS_CATALOG = [
-  { id: 'boss_bio', name: '生院绿藻巨佬膜 · 3.7', zone: '浮翠湖畔花园' },
-  { id: 'boss_math', name: '数院积分巨佬膜 · 4.0', zone: '星环数理广场' },
-  { id: 'boss_chem', name: '化院冰火巨佬膜 · 4.0', zone: '炼金实验迷宫' },
-  { id: 'boss_track', name: '操场疾风巨佬膜 · 3.7', zone: '樱花钟楼学院' },
-  { id: 'boss_shaoyuan', name: '少院全科巨佬膜 · 4.3', zone: '苍穹大讲堂' },
-];
 
 export const TranscriptModal: React.FC<TranscriptModalProps> = ({ hud, onClose }) => {
   const dept = DEPTS[hud.profile.deptId];
@@ -64,23 +57,25 @@ export const TranscriptModal: React.FC<TranscriptModalProps> = ({ hud, onClose }
           })}
         </div>
 
-        <h3 style={{ margin: '16px 0 8px', fontSize: 14 }}>👑 五大巨佬膜服印章</h3>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {BOSS_CATALOG.map((b) => {
+        <h3 style={{ margin: '16px 0 8px', fontSize: 14 }}>
+          👑 巨佬膜服印章（{hud.defeatedBossIds.length} / {ALL_BOSS_CATALOG.length}）
+        </h3>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
+          {ALL_BOSS_CATALOG.map((b) => {
             const ok = hud.defeatedBossIds.includes(b.id);
             return (
               <div
                 key={b.id}
                 style={{
-                  padding: '6px 10px',
-                  borderRadius: 10,
+                  padding: '5px 9px',
+                  borderRadius: 9,
                   border: `1.5px solid ${ok ? '#359c6a' : 'rgba(43,53,72,0.22)'}`,
                   background: ok ? '#e8f7ef' : '#f4eee0',
-                  fontSize: 12,
+                  fontSize: 11.5,
                   fontWeight: 700,
                 }}
               >
-                {ok ? '✅' : '⬜'} {b.name} <span style={{ fontWeight: 400, color: '#5b677e' }}>({b.zone})</span>
+                {ok ? '✅' : '⬜'} {b.name} <span style={{ fontWeight: 400, color: '#5b677e' }}>({b.zoneName})</span>
               </div>
             );
           })}

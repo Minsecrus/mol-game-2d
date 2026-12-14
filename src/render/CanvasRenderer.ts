@@ -30,6 +30,7 @@ interface Palette {
   bridge: string;
   ink: string;
   petals?: boolean;
+  stars?: boolean;
 }
 
 const BIOME_PALETTES: Record<BiomeTheme, Palette> = {
@@ -51,6 +52,45 @@ const BIOME_PALETTES: Record<BiomeTheme, Palette> = {
     waterB: '#58afd6',
     bridge: '#c9935d',
     ink: '#2d3748',
+  },
+  night_rooftop: {
+    bg: '#232c45',
+    grassA: '#4b667c',
+    grassB: '#425b70',
+    pathA: '#5f7092',
+    pathB: '#536485',
+    plazaA: '#3d4c73',
+    plazaB: '#344266',
+    floorA: '#4a5778',
+    floorB: '#404c6b',
+    wallTop: '#6b7aa3',
+    wallFront: '#465278',
+    hedgeMain: '#477685',
+    hedgeLight: '#6093a3',
+    waterA: '#3a78b5',
+    waterB: '#3169a3',
+    bridge: '#b88f54',
+    ink: '#181f33',
+    stars: true,
+  },
+  warm_cafe: {
+    bg: '#efe5d6',
+    grassA: '#a3c995',
+    grassB: '#96bd88',
+    pathA: '#e8d6bc',
+    pathB: '#dec9ab',
+    plazaA: '#f5ead6',
+    plazaB: '#ebddc5',
+    floorA: '#e7cba5',
+    floorB: '#ddbda0',
+    wallTop: '#b0644d',
+    wallFront: '#8c4835',
+    hedgeMain: '#8c5d3c',
+    hedgeLight: '#ad7a53',
+    waterA: '#64b2d4',
+    waterB: '#54a2c4',
+    bridge: '#c28b53',
+    ink: '#36271f',
   },
   emerald_lake: {
     bg: '#dff0ee',
@@ -89,6 +129,25 @@ const BIOME_PALETTES: Record<BiomeTheme, Palette> = {
     waterB: '#59a8de',
     bridge: '#b78e65',
     ink: '#263248',
+  },
+  quantum_lab: {
+    bg: '#dce9f2',
+    grassA: '#8ac9c2',
+    grassB: '#7ebdb6',
+    pathA: '#d5e6f2',
+    pathB: '#c8ddeb',
+    plazaA: '#ebf4fa',
+    plazaB: '#deebf5',
+    floorA: '#e8f1f8',
+    floorB: '#dce8f2',
+    wallTop: '#4c6d94',
+    wallFront: '#355073',
+    hedgeMain: '#448da1',
+    hedgeLight: '#62abc0',
+    waterA: '#43bce3',
+    waterB: '#35acd4',
+    bridge: '#7098c4',
+    ink: '#1f3047',
   },
   alchemy_lab: {
     bg: '#e0ecec',
@@ -422,14 +481,29 @@ export class CanvasRenderer {
     ctx.fillStyle = pal.bg;
     ctx.fillRect(0, 0, cssW, cssH);
 
-    // Compute clean square tile size: fit whole board comfortably on desktop, or zoom cleanly on compact screens
-    const padX = 24;
-    const padTop = 74;
-    const padBottom = 114;
+    // Subtle twinkling stars in night_rooftop biome
+    if (pal.stars) {
+      ctx.save();
+      for (let i = 0; i < 36; i++) {
+        const sx = ((i * 197 + 41) % cssW);
+        const sy = ((i * 131 + 29) % cssH);
+        const tw = 0.35 + Math.sin(this.elapsed * 2.2 + i) * 0.35;
+        ctx.fillStyle = `rgba(255, 244, 198, ${tw})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, (i % 3 === 0 ? 1.8 : 1.1), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Compute clean square tile size: maximize board space with slim minimal HUD
+    const padX = 14;
+    const padTop = 52;
+    const padBottom = 74;
     const availW = Math.max(260, cssW - padX * 2);
     const availH = Math.max(200, cssH - padTop - padBottom);
     const fitSize = Math.floor(Math.min(availW / map.width, availH / map.height));
-    this.tileSize = Math.max(34, Math.min(54, fitSize));
+    this.tileSize = Math.max(34, Math.min(60, fitSize));
 
     const worldW = map.width * this.tileSize;
     const worldH = map.height * this.tileSize;
@@ -600,7 +674,15 @@ export class CanvasRenderer {
           ctx.fillStyle = checker ? pal.pathA : pal.pathB;
         } else if (tile === 'plaza' || tile === 'podium') {
           ctx.fillStyle = checker ? pal.plazaA : pal.plazaB;
-        } else if (tile === 'floor' || tile === 'switch' || tile === 'gate_closed' || tile === 'gate_open') {
+        } else if (
+          tile === 'floor' ||
+          tile === 'switch' ||
+          tile === 'gate_closed' ||
+          tile === 'gate_open' ||
+          tile === 'warp_a' ||
+          tile === 'warp_b' ||
+          tile === 'soup'
+        ) {
           ctx.fillStyle = checker ? pal.floorA : pal.floorB;
         } else if (tile === 'bridge') {
           ctx.fillStyle = pal.waterB;
@@ -706,6 +788,34 @@ export class CanvasRenderer {
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText('S', px + ts * 0.5, py + ts * 0.52);
+        }
+
+        // Quantum Entanglement Warp Pads (α / β)
+        if (tile === 'warp_a' || tile === 'warp_b') {
+          const cx = px + ts * 0.5;
+          const cy = py + ts * 0.5;
+          const isA = tile === 'warp_a';
+          const col = isA ? '#22b8d6' : '#8c5cf2';
+          const spin = this.elapsed * (isA ? 2.4 : -2.4);
+
+          ctx.save();
+          ctx.fillStyle = isA ? 'rgba(34, 184, 214, 0.22)' : 'rgba(140, 92, 242, 0.22)';
+          ctx.beginPath();
+          ctx.arc(cx, cy, ts * 0.38, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(cx, cy, ts * 0.34, spin, spin + Math.PI * 1.35);
+          ctx.stroke();
+
+          ctx.fillStyle = col;
+          ctx.font = `800 ${Math.round(ts * 0.34)}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(isA ? 'α' : 'β', cx, cy + 1);
+          ctx.restore();
         }
 
         // Energy Gate
@@ -1055,6 +1165,32 @@ export class CanvasRenderer {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('1958', cx, cy + ts * 0.08);
+      } else if (item.kind === 'soup') {
+        // Canteen Steaming Seaweed Soup Bowl (灵魂紫菜汤!)
+        ctx.fillStyle = '#fff9ee';
+        ctx.strokeStyle = pal.ink;
+        ctx.lineWidth = 1.7;
+        ctx.beginPath();
+        ctx.arc(cx, cy + ts * 0.04, ts * 0.28, 0, Math.PI);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Soup surface + seaweed flecks
+        ctx.fillStyle = '#6ec287';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + ts * 0.04, ts * 0.26, ts * 0.1, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Rising warm steam curl
+        const st = Math.sin(this.elapsed * 4 + item.x) * 2;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(cx - 5, cy - ts * 0.12);
+        ctx.quadraticCurveTo(cx - 8 + st, cy - ts * 0.24, cx - 3, cy - ts * 0.32);
+        ctx.moveTo(cx + 5, cy - ts * 0.12);
+        ctx.quadraticCurveTo(cx + 2 - st, cy - ts * 0.24, cx + 6, cy - ts * 0.32);
+        ctx.stroke();
       } else if (item.kind === 'shrine') {
         // Academic bulletin / study shrine
         ctx.fillStyle = '#6789c4';
@@ -1135,6 +1271,10 @@ export class CanvasRenderer {
       info: { hi: '#e6dcff', mid: '#a887f7', lo: '#6d4bc4', stroke: '#422882' },
       bio: { hi: '#eefca4', mid: '#b0e042', lo: '#6fa61e', stroke: '#446b0e' },
       track: { hi: '#ffd0cc', mid: '#ff6e7a', lo: '#cf3646', stroke: '#871c28' },
+      ddl: { hi: '#e8d6ff', mid: '#926ef5', lo: '#5131ad', stroke: '#2c1866' },
+      ring: { hi: '#c9f7ff', mid: '#3ecff0', lo: '#1d7db8', stroke: '#0f446b' },
+      sports: { hi: '#ffd8ba', mid: '#ff7f45', lo: '#cc3f23', stroke: '#7a1f0e' },
+      defense: { hi: '#ffeaa8', mid: '#f2a42e', lo: '#c44b2c', stroke: '#781f14' },
       defeated: { hi: '#eef7ec', mid: '#cbe6cb', lo: '#98c79e', stroke: '#4a7a56' },
       heated: { hi: '#ffd6a8', mid: '#ff7a45', lo: '#d63e1e', stroke: '#8c220c' },
       chilled: { hi: '#e3f9ff', mid: '#7bd6fa', lo: '#399fd6', stroke: '#1e5e8a' },
@@ -1149,8 +1289,8 @@ export class CanvasRenderer {
           ? 'chilled'
           : m.status.poisoned > 0
             ? 'poisoned'
-            : m.bossKind === 'track'
-              ? 'track'
+            : m.bossKind && orbPalettes[m.bossKind]
+              ? m.bossKind
               : m.deptId;
     const mp = orbPalettes[palKey] ?? orbPalettes.shaopin;
 

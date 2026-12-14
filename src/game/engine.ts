@@ -362,6 +362,20 @@ export class TacticalGridEngine {
     return map.tiles[y][x];
   }
 
+  getQuantumWarpTarget(
+    mapId: MapId,
+    x: number,
+    y: number,
+  ): { dest: Point; label: string; color: string } | null {
+    const warps = MAP_DEFINITIONS[mapId].warps;
+    if (!warps) return null;
+    for (const w of warps) {
+      if (w.a.x === x && w.a.y === y) return { dest: w.b, label: w.label, color: w.color };
+      if (w.b.x === x && w.b.y === y) return { dest: w.a, label: w.label, color: w.color };
+    }
+    return null;
+  }
+
   activeMembraneAt(map: RuntimeMapState, x: number, y: number, ignoreId?: string): MembraneEntity | null {
     for (const m of map.membranes) {
       if (m.defeated || m.id === ignoreId) continue;
@@ -600,8 +614,31 @@ export class TacticalGridEngine {
     // Check Switch activation
     this.updateMapSwitches(map);
 
-    // Check Portal transition!
+    // Check Quantum Entanglement Warp pad!
     const landedTile = this.tileAt(map, this.player.x, this.player.y);
+    if (landedTile === 'warp_a' || landedTile === 'warp_b') {
+      const warp = this.getQuantumWarpTarget(map.mapId, this.player.x, this.player.y);
+      if (warp) {
+        const blocker = this.activeMembraneAt(map, warp.dest.x, warp.dest.y);
+        const crateBlocker = this.crateAt(map, warp.dest.x, warp.dest.y);
+        if (!blocker && !crateBlocker) {
+          const wFrom = { x: this.player.x, y: this.player.y };
+          this.player.x = warp.dest.x;
+          this.player.y = warp.dest.y;
+          this.emit({ type: 'burst', tile: wFrom, color: warp.color, style: 'ring' });
+          this.emit({ type: 'burst', tile: warp.dest, color: warp.color, style: 'ring' });
+          this.emit({ type: 'move', entityId: 'player', from: wFrom, to: warp.dest, style: 'swap' });
+          this.emit({ type: 'popup', tile: warp.dest, text: `量子跃迁 ${warp.label}!`, color: warp.color, big: true });
+          this.emit({ type: 'sound', sfx: 'warp' });
+        } else if (blocker) {
+          this.damageMembrane(map, blocker, 14, '量子坍缩');
+          this.emit({ type: 'popup', tile: warp.dest, text: '量子坍缩 -14!', color: warp.color, big: true });
+          this.emit({ type: 'sound', sfx: 'warp' });
+        }
+      }
+    }
+
+    // Check Portal transition!
     if (landedTile === 'portal') {
       const def = MAP_DEFINITIONS[this.currentMapId];
       const portal = def.portals.find((p) => p.x === this.player.x && p.y === this.player.y);
@@ -611,8 +648,14 @@ export class TacticalGridEngine {
       }
     }
 
-    // Check stepping right onto Podium / Cat / Coffee / Shrine!
-    if (landedTile === 'podium' || landedTile === 'cat' || landedTile === 'coffee' || landedTile === 'shrine') {
+    // Check stepping right onto Podium / Cat / Coffee / Soup / Shrine!
+    if (
+      landedTile === 'podium' ||
+      landedTile === 'cat' ||
+      landedTile === 'coffee' ||
+      landedTile === 'soup' ||
+      landedTile === 'shrine'
+    ) {
       this.triggerInteractableAt(map, this.player.x, this.player.y);
       if (this.phase !== 'playing') return true;
     }
@@ -722,6 +765,16 @@ export class TacticalGridEngine {
       this.emit({ type: 'burst', tile: { x, y }, color: '#c77f45', style: 'heal' });
       this.emit({ type: 'popup', tile: { x, y }, text: '1958 拿铁! 3回合双动!', color: '#b86b2c', big: true });
       this.addLog(`☕ 喝下【${item.name}】！精神回满、心态 +18，获得 3 回合「咖啡疾走」！`, 'good');
+      return true;
+    }
+
+    if (item.kind === 'soup') {
+      this.player.hp = this.player.maxHp;
+      this.player.focus = this.player.maxFocus;
+      this.emit({ type: 'sound', sfx: 'coffee' });
+      this.emit({ type: 'burst', tile: { x, y }, color: '#4ca17b', style: 'heal' });
+      this.emit({ type: 'popup', tile: { x, y }, text: '灵魂紫菜汤! 状态全满!', color: '#359c6a', big: true });
+      this.addLog(`🥣 干了【${item.name}】！心态与精神瞬间全满！`, 'good');
       return true;
     }
 
@@ -1482,6 +1535,32 @@ export class TacticalGridEngine {
         return;
       }
 
+      if (tile === 'warp_a' || tile === 'warp_b') {
+        const warp = this.getQuantumWarpTarget(map.mapId, mem.x, mem.y);
+        if (warp) {
+          const destMem = this.activeMembraneAt(map, warp.dest.x, warp.dest.y, mem.id);
+          const destCrate = this.crateAt(map, warp.dest.x, warp.dest.y);
+          const destPlayer = this.player.x === warp.dest.x && this.player.y === warp.dest.y;
+          this.emit({ type: 'burst', tile: { x: mem.x, y: mem.y }, color: warp.color, style: 'ring' });
+          this.emit({ type: 'burst', tile: warp.dest, color: warp.color, style: 'ring' });
+          this.emit({ type: 'sound', sfx: 'warp' });
+          if (!destMem && !destCrate && !destPlayer) {
+            const preWarp = { x: mem.x, y: mem.y };
+            mem.x = warp.dest.x;
+            mem.y = warp.dest.y;
+            mem.intent = null;
+            this.emit({ type: 'move', entityId: mem.id, from: preWarp, to: warp.dest, style: 'swap' });
+            this.emit({ type: 'popup', tile: warp.dest, text: `量子传膜 ${warp.label}!`, color: warp.color, big: true });
+            break;
+          } else if (destMem) {
+            this.emit({ type: 'popup', tile: warp.dest, text: '量子坍缩互撞 +14!', color: warp.color, big: true });
+            this.damageMembrane(map, mem, 14, '量子坍缩');
+            this.damageMembrane(map, destMem, 14, '量子坍缩');
+            break;
+          }
+        }
+      }
+
       if (tile === 'ice') {
         continue; // slide freely!
       }
@@ -1603,6 +1682,31 @@ export class TacticalGridEngine {
         this.emit({ type: 'sound', sfx: 'drown' });
         this.addLog('🌉 刚体箱落入水面，化作了一格可通行的临时木桥！', 'combo');
         return true;
+      }
+
+      if (tile === 'warp_a' || tile === 'warp_b') {
+        const warp = this.getQuantumWarpTarget(map.mapId, crate.x, crate.y);
+        if (warp) {
+          const destMem = this.activeMembraneAt(map, warp.dest.x, warp.dest.y);
+          const destCrate = this.crateAt(map, warp.dest.x, warp.dest.y, crate.id);
+          const destPlayer = this.player.x === warp.dest.x && this.player.y === warp.dest.y;
+          this.emit({ type: 'sound', sfx: 'warp' });
+          this.emit({ type: 'burst', tile: warp.dest, color: warp.color, style: 'ring' });
+          if (!destMem && !destCrate && !destPlayer) {
+            crate.x = warp.dest.x;
+            crate.y = warp.dest.y;
+            this.emit({ type: 'popup', tile: warp.dest, text: `箱体跃迁 ${warp.label}!`, color: warp.color });
+            break;
+          } else if (destMem) {
+            this.damageMembrane(map, destMem, 14, '量子飞箱');
+            if (!destMem.defeated) {
+              destMem.status.stunned = Math.max(destMem.status.stunned, 1);
+              destMem.intent = null;
+            }
+            this.emit({ type: 'popup', tile: warp.dest, text: '量子箱砸 +14 晕!', color: warp.color, big: true });
+            break;
+          }
+        }
       }
 
       if (tile === 'ice') continue;
@@ -2438,6 +2542,15 @@ export class TacticalGridEngine {
           subtitle: '踩上方格传送门无缝切换至相连虚构园区',
           statusTags: ['双向传送门'],
         };
+      } else if (map.tiles[y][x] === 'warp_a' || map.tiles[y][x] === 'warp_b') {
+        const warp = this.getQuantumWarpTarget(map.mapId, x, y);
+        if (warp) {
+          hoveredEntityInfo = {
+            title: `量子纠缠阵 [${warp.label}]`,
+            subtitle: `人、箱子或被推上的膜都会瞬间闪现至配对格 (${warp.dest.x}, ${warp.dest.y})！`,
+            statusTags: ['量子纠缠', '可传敌人'],
+          };
+        }
       }
     }
 
