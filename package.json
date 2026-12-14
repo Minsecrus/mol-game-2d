@@ -1,0 +1,32 @@
+{
+  "name": "mol-game-2d",
+  "version": "1.0.0",
+  "description": "膜 · 赶课 2D — 回合制方格校园战术 Roguelike (MOL-GRID)",
+  "license": "MIT",
+  "author": "Minsecrus",
+  "homepage": "https://minsecrus.github.io/mol-game-2d/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Minsecrus/mol-game-2d.git"
+  },
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.0",
+    "vitest": "^3.0.9"
+  }
+}
