@@ -11,6 +11,7 @@ import {
 } from '@/game/data';
 import {
   MAP_DEFINITIONS,
+  findPortalAt,
   isTileFastForBike,
   isTileOpaqueToLine,
   isTileWalkable,
@@ -31,6 +32,7 @@ import type {
   PlayerSettings,
   PlayerState,
   Point,
+  PortalDirection,
   PushPreviewArrow,
   RuntimeMapState,
   SaveGameData,
@@ -401,6 +403,7 @@ export class TacticalGridEngine {
   ): boolean {
     if (!this.inBounds(map, x, y)) return true;
     if (!isTileWalkable(map.tiles[y][x], floating)) return true;
+    if (ignoreActorId !== 'player' && map.tiles[y][x] === 'portal') return true;
     if (ignoreActorId !== 'player' && this.player.x === x && this.player.y === y) return true;
     if (this.activeMembraneAt(map, x, y, ignoreActorId)) return true;
     if (this.crateAt(map, x, y, ignoreActorId)) return true;
@@ -469,7 +472,7 @@ export class TacticalGridEngine {
       return;
     }
     const def = MAP_DEFINITIONS[targetMapId];
-    this.transitionToMap(targetMapId, def.defaultSpawn.x, def.defaultSpawn.y, `校车快传 → ${def.name}`);
+    this.transitionToMap(targetMapId, def.defaultSpawn.x, def.defaultSpawn.y, `校车快传 → ${def.name}`, 'teleport');
   }
 
   // ─── Player Turn: Movement, Wait, Interact ───
@@ -638,12 +641,38 @@ export class TacticalGridEngine {
       }
     }
 
-    // Check Portal transition!
+    // Check Portal / Wall Doorway transition!
     if (landedTile === 'portal') {
       const def = MAP_DEFINITIONS[this.currentMapId];
-      const portal = def.portals.find((p) => p.x === this.player.x && p.y === this.player.y);
+      const portal = findPortalAt(def, this.player.x, this.player.y);
       if (portal) {
-        this.transitionToMap(portal.targetMapId, portal.targetX, portal.targetY, portal.label);
+        const targetMap = this.getOrInitMap(portal.targetMapId);
+        let landX = portal.targetX;
+        let landY = portal.targetY;
+        if (portal.direction === 'east' || portal.direction === 'west') {
+          const candY = portal.targetY + (this.player.y - portal.y);
+          if (
+            this.inBounds(targetMap, landX, candY) &&
+            isTileWalkable(targetMap.tiles[candY][landX]) &&
+            targetMap.tiles[candY][landX] !== 'portal' &&
+            !this.activeMembraneAt(targetMap, landX, candY) &&
+            !this.crateAt(targetMap, landX, candY)
+          ) {
+            landY = candY;
+          }
+        } else if (portal.direction === 'north' || portal.direction === 'south') {
+          const candX = portal.targetX + (this.player.x - portal.x);
+          if (
+            this.inBounds(targetMap, candX, landY) &&
+            isTileWalkable(targetMap.tiles[landY][candX]) &&
+            targetMap.tiles[landY][candX] !== 'portal' &&
+            !this.activeMembraneAt(targetMap, candX, landY) &&
+            !this.crateAt(targetMap, candX, landY)
+          ) {
+            landX = candX;
+          }
+        }
+        this.transitionToMap(portal.targetMapId, landX, landY, portal.label, portal.direction);
         return true;
       }
     }
@@ -792,7 +821,14 @@ export class TacticalGridEngine {
     return false;
   }
 
-  private transitionToMap(targetMapId: MapId, targetX: number, targetY: number, label: string): void {
+  private transitionToMap(
+    targetMapId: MapId,
+    targetX: number,
+    targetY: number,
+    label: string,
+    direction: PortalDirection | 'teleport' = 'teleport',
+  ): void {
+    const fromMapId = this.currentMapId;
     this.currentMapId = targetMapId;
     this.visitedMaps.add(targetMapId);
     const map = this.getOrInitMap(targetMapId);
@@ -801,7 +837,16 @@ export class TacticalGridEngine {
     this.selectedSkillId = null;
     this.hoveredTile = null;
     this.emit({ type: 'sound', sfx: 'portal' });
-    this.emit({ type: 'burst', tile: { x: targetX, y: targetY }, color: '#3f7fd4', style: 'ring' });
+    this.emit({
+      type: 'room_transition',
+      direction,
+      fromMapId,
+      toMapId: targetMapId,
+      label: MAP_DEFINITIONS[targetMapId].name,
+    });
+    if (direction === 'up' || direction === 'down' || direction === 'teleport') {
+      this.emit({ type: 'burst', tile: { x: targetX, y: targetY }, color: '#3f7fd4', style: 'ring' });
+    }
     this.recomputeAllIntents(map);
     this.addLog(`🗺️ ${label} — 抵达【${MAP_DEFINITIONS[targetMapId].name}】`, 'info');
     this.notifyChange(true);
@@ -957,7 +1002,7 @@ export class TacticalGridEngine {
             }
           }
         }
-        summary = awake37 ? '3.7 极限穿刺整行 + 萎缩击退 1 格！' : '发射数列射线打击首个目标';
+        summary = awake37 ? '穿透整行 + 击退 1 格' : '直线穿刺';
       } else if (skillId === 'linearalgebra') {
         affectedTiles.push(validHover, { x: this.player.x, y: this.player.y });
         pushArrows.push({
@@ -977,7 +1022,7 @@ export class TacticalGridEngine {
             if (this.inBounds(map, ax, ay)) affectedTiles.push({ x: ax, y: ay });
           }
         }
-        summary = '矩阵转置互换位置 + 冻结对方下回合意图！';
+        summary = '换位 + 冻结意图';
       } else if (skillId === 'mechanics') {
         affectedTiles.push(validHover);
         const mem = this.activeMembraneAt(map, validHover.x, validHover.y);
@@ -997,15 +1042,15 @@ export class TacticalGridEngine {
           );
           pushArrows.push(arrow);
           const outcomeText: Record<PushPreviewArrow['outcome'], string> = {
-            move: `沿直线击退 ${dist} 格`,
-            wall_slam: '撞墙晕眩！额外 +12 撞击伤害！',
-            bump: '双膜互撞！双方各受 +12 撞击伤害！',
-            drown: mem?.isBoss ? '撞入湖水！+38 溅水重创并晕眩！' : '推入湖水！直接落水膜服！',
-            slide: '冰面高速滑行！',
+            move: `击退 ${dist} 格`,
+            wall_slam: '撞墙 +12 晕',
+            bump: '互撞各 +12',
+            drown: mem?.isBoss ? '落水 +38 晕' : '落水秒服',
+            slide: '冰面滑行',
           };
           summary = outcomeText[arrow.outcome];
         } else {
-          summary = '在该格投下实体「力学刚体箱」（可挡路/撞击/压机关/填水成桥）';
+          summary = '空地造箱';
         }
       } else if (skillId === 'electromagnetism') {
         const dx = Math.sign(validHover.x - this.player.x);
@@ -1023,9 +1068,9 @@ export class TacticalGridEngine {
           for (const wt of waterTiles) {
             if (!affectedTiles.some((t) => samePoint(t, wt))) affectedTiles.push(wt);
           }
-          summary = `⚡ 触发全湖连锁感电（${waterTiles.length} 格水域 +18 雷伤）！`;
+          summary = `全湖感电 +18（${waterTiles.length}格）`;
         } else {
-          summary = '沿直线洛伦兹瞬移并电击沿途所有膜！';
+          summary = '直线闪现电击';
         }
       } else if (skillId === 'chemistry' || skillId === 'biology') {
         const cross = [
@@ -1041,12 +1086,9 @@ export class TacticalGridEngine {
           }
         }
         if (skillId === 'chemistry') {
-          summary =
-            this.player.chemMode === 'cryo'
-              ? '❄️ 十字制冷：造冰面 + 缓速断招（按 [R] 切加热）'
-              : '🔥 十字加热：灼热地板 + 融冰成水 + 易击退（按 [R] 切制冷）';
+          summary = this.player.chemMode === 'cryo' ? '❄️ 十字造冰' : '🔥 十字融冰灼烧';
         } else {
-          summary = '☣️ 十字菌落：持续中毒并在贴身膜之间传染扩散！';
+          summary = '☣️ 十字中毒传染';
         }
       }
     }
@@ -2489,66 +2531,76 @@ export class TacticalGridEngine {
     for (const pt of checkPts) {
       const item = def.interactables.find((i) => i.x === pt.x && i.y === pt.y);
       if (item && (!map.usedInteractables.has(item.id) || item.kind === 'podium')) {
+        const verb: Record<typeof item.kind, string> = {
+          podium: '签到',
+          cat: '撸猫',
+          coffee: '喝咖啡',
+          soup: '喝汤',
+          shrine: '复习',
+          sign: '查看',
+        };
         adjacentPrompt = {
           key: 'E',
-          label: item.kind === 'podium' ? `讲台签到 · ${item.name}` : `互动 · ${item.name}`,
+          label: verb[item.kind],
           accent: item.kind === 'podium' ? '#dd8d28' : '#3f7fd4',
         };
         break;
       }
     }
 
-    // Hover info panel
+    // Hover info panel (terse tactical facts only — no flavor essays!)
     let hoveredEntityInfo: HudSnapshot['hoveredEntityInfo'] = null;
     if (this.hoveredTile && this.inBounds(map, this.hoveredTile.x, this.hoveredTile.y)) {
       const { x, y } = this.hoveredTile;
       const mem = map.membranes.find((m) => m.x === x && m.y === y);
       const crate = this.crateAt(map, x, y);
       const inter = def.interactables.find((i) => i.x === x && i.y === y);
-      const portal = def.portals.find((p) => p.x === x && p.y === y);
 
       if (mem) {
         const tags: string[] = [];
-        if (mem.defeated) tags.push('已膜服 · 永久敬礼');
-        if (mem.floating) tags.push('浮空免疫落水');
-        if (mem.status.stunned > 0) tags.push(`💫 晕眩 ${mem.status.stunned}`);
-        if (mem.status.chilled > 0) tags.push(`❄️ 缓速 ${mem.status.chilled}`);
-        if (mem.status.heated > 0) tags.push(`🔥 易击退 ${mem.status.heated}`);
-        if (mem.status.poisoned > 0) tags.push(`☣️ 中毒 ${mem.status.poisoned}`);
-        if (mem.status.shrunk > 0) tags.push(`∫ 萎缩 ${mem.status.shrunk}`);
+        if (mem.defeated) tags.push('已膜服');
+        if (mem.floating) tags.push('浮空');
+        if (mem.status.stunned > 0) tags.push(`💫${mem.status.stunned}`);
+        if (mem.status.chilled > 0) tags.push(`❄️${mem.status.chilled}`);
+        if (mem.status.heated > 0) tags.push(`🔥${mem.status.heated}`);
+        if (mem.status.poisoned > 0) tags.push(`☣️${mem.status.poisoned}`);
+        if (mem.status.shrunk > 0) tags.push(`∫${mem.status.shrunk}`);
         hoveredEntityInfo = {
           title: mem.name,
-          subtitle: mem.defeated
-            ? `GPA ${mem.gpa.toFixed(1)} · 已心悦诚服`
-            : `GPA ${mem.gpa.toFixed(1)} · HP ${mem.hp}/${mem.maxHp}`,
+          subtitle: mem.defeated ? `GPA ${mem.gpa.toFixed(1)}` : `GPA ${mem.gpa.toFixed(1)} · HP ${mem.hp}/${mem.maxHp}`,
           intentText: mem.defeated ? undefined : mem.intent?.label,
           statusTags: tags,
         };
       } else if (crate) {
         hoveredEntityInfo = {
-          title: crate.kind === 'physics_box' ? '力学刚体箱' : '校园课桌箱',
-          subtitle: '可步行推 1 格或用 [3] 力学猛推；推入湖水可造木桥！',
-          statusTags: ['可推动', '可压机关'],
+          title: crate.kind === 'physics_box' ? '刚体箱' : '课桌箱',
+          subtitle: '可推 · 填水造桥',
+          statusTags: [],
         };
       } else if (inter) {
+        const effectMap: Record<typeof inter.kind, string> = {
+          cat: '+8⚡ · 双动2',
+          coffee: '满⚡ +18❤️ · 双动3',
+          soup: '回满 ❤️⚡',
+          shrine: '+20❤️ +10⚡ +XP',
+          podium: '课程签到点',
+          sign: inter.name,
+        };
         hoveredEntityInfo = {
           title: inter.name,
-          subtitle: inter.description,
-          statusTags: [map.usedInteractables.has(inter.id) && inter.kind !== 'podium' ? '已互动' : '靠近按 E 互动'],
-        };
-      } else if (portal) {
-        hoveredEntityInfo = {
-          title: portal.label,
-          subtitle: '踩上方格传送门无缝切换至相连虚构园区',
-          statusTags: ['双向传送门'],
+          subtitle:
+            map.usedInteractables.has(inter.id) && inter.kind !== 'podium'
+              ? '已使用'
+              : effectMap[inter.kind],
+          statusTags: [],
         };
       } else if (map.tiles[y][x] === 'warp_a' || map.tiles[y][x] === 'warp_b') {
         const warp = this.getQuantumWarpTarget(map.mapId, x, y);
         if (warp) {
           hoveredEntityInfo = {
-            title: `量子纠缠阵 [${warp.label}]`,
-            subtitle: `人、箱子或被推上的膜都会瞬间闪现至配对格 (${warp.dest.x}, ${warp.dest.y})！`,
-            statusTags: ['量子纠缠', '可传敌人'],
+            title: `量子阵 ${warp.label}`,
+            subtitle: `传送 → (${warp.dest.x}, ${warp.dest.y})`,
+            statusTags: [],
           };
         }
       }

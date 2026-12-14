@@ -11,6 +11,17 @@ interface SettingsModalProps {
   onClose: () => void;
 }
 
+const KEY_HINTS = [
+  ['WASD', '移动/推'],
+  ['1–8', '技能'],
+  ['Q', '单车'],
+  ['R', '冰/火'],
+  ['E', '互动'],
+  ['Space', '回蓝'],
+  ['M', '地图'],
+  ['Tab', '成绩'],
+] as const;
+
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   hud,
   onUpdateSettings,
@@ -24,28 +35,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="card modal-panel" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
+      <div className="card modal-panel" style={{ maxWidth: 440 }} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h2>⚙️ 暂停与设置</h2>
+          <h2>⚙️ 设置</h2>
           <button type="button" className="btn btn-sm" onClick={onClose}>
-            继续游玩 [Esc]
+            ✕
           </button>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 700 }}>
-            <span>🔊 游戏音效开关</span>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+          <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 700, fontSize: 13 }}>
+            <span>🔊 音效</span>
             <button
               type="button"
               className={`btn btn-sm ${!s.muted ? 'btn-primary' : ''}`}
               onClick={() => onUpdateSettings({ muted: !s.muted })}
             >
-              {s.muted ? '已静音' : '已开启'}
+              {s.muted ? '关' : '开'}
             </button>
           </label>
 
-          <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 700 }}>
-            <span>音量 ({Math.round(s.volume * 100)}%)</span>
+          <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 700, fontSize: 13 }}>
+            <span>音量 {Math.round(s.volume * 100)}%</span>
             <input
               type="range"
               min={0}
@@ -53,12 +64,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               step={0.05}
               value={s.volume}
               onChange={(e) => onUpdateSettings({ volume: Number(e.target.value) })}
-              style={{ width: 180 }}
+              style={{ width: 160 }}
             />
           </label>
 
-          <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 700 }}>
-            <span>📐 显示方格坐标 (x, y)</span>
+          <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 700, fontSize: 13 }}>
+            <span>📐 坐标</span>
             <input
               type="checkbox"
               checked={s.showGridCoords}
@@ -66,8 +77,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             />
           </label>
 
-          <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 700 }}>
-            <span>🌿 减弱震动与花瓣动效</span>
+          <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 700, fontSize: 13 }}>
+            <span>🌿 减弱动效</span>
             <input
               type="checkbox"
               checked={s.reducedMotion}
@@ -75,66 +86,57 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             />
           </label>
 
-          <div
-            style={{
-              padding: '10px 12px',
-              borderRadius: 10,
-              background: '#f4eee0',
-              fontSize: 12,
-              lineHeight: 1.65,
-            }}
-          >
-            <strong>键位指南：</strong>
-            <br />
-            <code>WASD / 方向键</code> 移动（直接撞膜轻推 / 推箱）· <code>点击相邻格</code> 亦可移动
-            <br />
-            <code>1–8</code> 选择/释放 8 本教材 · <code>点击高亮格</code> 释放 · <code>右键 / Esc</code> 取消
-            <br />
-            <code>R</code> 切换无机化学冰/火 · <code>Q</code> 开关单车 · <code>E</code> 互动/签到 · <code>Space</code> 休整回蓝
+          <div className="key-grid">
+            {KEY_HINTS.map(([k, label]) => (
+              <div key={k} className="key-grid-item">
+                <span className="keycap">{k}</span>
+                <span>{label}</span>
+              </div>
+            ))}
           </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginTop: 4 }}>
             <button
               type="button"
-              className="btn btn-primary"
+              className="btn btn-primary btn-sm"
               onClick={() => {
                 onRetry();
                 onClose();
               }}
             >
-              🔄 重试当前课程 / 重置区域
+              🔄 重开
             </button>
             {hud.mode === 'campaign' && (
               <button
                 type="button"
-                className="btn"
+                className="btn btn-sm"
                 onClick={() => {
                   onEnterFreeRoam();
                   onClose();
                 }}
               >
-                🧭 切到自由漫游
+                🧭 漫游
               </button>
             )}
             <button
               type="button"
-              className="btn"
+              className="btn btn-sm"
               onClick={() => {
                 onReturnTitle();
                 onClose();
               }}
             >
-              🏠 返回主界面
+              🏠 主页
             </button>
             <button
               type="button"
-              className="btn btn-danger"
+              className="btn btn-danger btn-sm"
               onClick={() => {
                 onResetSave();
                 onClose();
               }}
             >
-              🗑️ 清空本地存档
+              🗑️ 清档
             </button>
           </div>
         </div>

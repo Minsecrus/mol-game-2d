@@ -5,11 +5,16 @@ import type { MapDefinition, MapId } from '@/game/types';
 
 export {
   CHAR_TO_TILE,
+  findPortalAt,
+  getPortalTiles,
   isTileFastForBike,
   isTileOpaqueToLine,
   isTileWalkable,
   parseMapTiles,
 } from '@/game/maps/shared';
+
+export const ROOM_GRID_COLS = 6;
+export const ROOM_GRID_ROWS = 4;
 
 export const MAP_DEFINITIONS: Record<MapId, MapDefinition> = {
   ...WEST_MAPS,
@@ -59,6 +64,44 @@ export const MAP_EDGES: Array<[MapId, MapId]> = (() => {
     }
   }
   return edges;
+})();
+
+/** Map each (gx, gy) cell on the 6x4 campus grid to its ground (floor 0) and optional upper (floor 1) room. */
+export interface GridCellStack {
+  gx: number;
+  gy: number;
+  ground: MapId | null;
+  upper: MapId | null;
+}
+
+export const ROOM_GRID_CELLS: GridCellStack[][] = (() => {
+  const grid: GridCellStack[][] = [];
+  for (let gy = 0; gy < ROOM_GRID_ROWS; gy++) {
+    const row: GridCellStack[] = [];
+    for (let gx = 0; gx < ROOM_GRID_COLS; gx++) {
+      row.push({ gx, gy, ground: null, upper: null });
+    }
+    grid.push(row);
+  }
+  for (const id of MAP_ORDER) {
+    const { gx, gy, floor } = MAP_DEFINITIONS[id].grid;
+    if (floor === 0) grid[gy][gx].ground = id;
+    else grid[gy][gx].upper = id;
+  }
+  return grid;
+})();
+
+/** Quick neighbor lookup for minimap fog-of-war discovery. */
+export const MAP_NEIGHBORS: Record<MapId, MapId[]> = (() => {
+  const out = {} as Record<MapId, MapId[]>;
+  for (const id of MAP_ORDER) {
+    const set = new Set<MapId>();
+    for (const p of MAP_DEFINITIONS[id].portals) {
+      set.add(p.targetMapId);
+    }
+    out[id] = Array.from(set);
+  }
+  return out;
 })();
 
 /**

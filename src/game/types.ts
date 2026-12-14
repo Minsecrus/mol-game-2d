@@ -68,9 +68,29 @@ export interface TileOverlay {
   turns: number;
 }
 
+export type PortalDirection = 'north' | 'south' | 'east' | 'west' | 'up' | 'down';
+
+export type RoomFloor = 0 | 1;
+
+export interface RoomGridCoord {
+  /** Column index in campus room grid (0..5) */
+  gx: number;
+  /** Row index in campus room grid (0..3) */
+  gy: number;
+  /** Vertical layer: 0 = ground campus, 1 = upper floor / rooftop */
+  floor: RoomFloor;
+  /** Short floor label shown on minimap & atlas badges (e.g. '天台', '2F') */
+  floorBadge?: string;
+}
+
 export interface PortalDef {
+  /** Primary (center) trigger tile */
   x: number;
   y: number;
+  /** Additional trigger tiles for 2-3 tile wide wall doorways */
+  extraTiles?: Point[];
+  /** Cardinal doorway wall or vertical stair/elevator direction */
+  direction: PortalDirection;
   label: string;
   targetMapId: MapId;
   targetX: number;
@@ -133,8 +153,8 @@ export interface MapDefinition {
   membranes: MembraneSpawnDef[];
   crates: CrateSpawnDef[];
   warps?: QuantumWarpPair[];
-  /** World atlas layout coordinates (0..100) */
-  atlasPos: Point;
+  /** Orthogonal campus room-grid position (Soul Knight style) */
+  grid: RoomGridCoord;
   /** Stepping or placing a crate on any switch opens all closed gates on this map */
   hasSwitchPuzzle?: boolean;
 }
@@ -336,7 +356,14 @@ export type VisualEvent =
     }
   | { type: 'popup'; tile: Point; text: string; color: string; big?: boolean }
   | { type: 'shake'; intensity: number }
-  | { type: 'sound'; sfx: SfxId };
+  | { type: 'sound'; sfx: SfxId }
+  | {
+      type: 'room_transition';
+      direction: PortalDirection | 'teleport';
+      fromMapId: MapId;
+      toMapId: MapId;
+      label: string;
+    };
 
 export type ScreenPhase = 'title' | 'playing' | 'class_clear' | 'semester_victory' | 'failed';
 export type GameMode = 'campaign' | 'freeroam';

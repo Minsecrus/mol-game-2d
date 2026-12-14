@@ -1,12 +1,13 @@
 import type { SoundSynth } from '@/audio/SoundSynth';
 import type { TacticalGridEngine } from '@/game/engine';
-import { MAP_DEFINITIONS } from '@/game/maps';
+import { MAP_DEFINITIONS, getPortalTiles } from '@/game/maps';
 import type {
   BiomeTheme,
   CrateEntity,
   MapId,
   MembraneEntity,
   Point,
+  PortalDirection,
   RuntimeMapState,
   VisualEvent,
 } from '@/game/types';
@@ -255,6 +256,13 @@ interface PetalParticle {
   vrot: number;
 }
 
+interface ActiveRoomTransition {
+  direction: PortalDirection | 'teleport';
+  elapsed: number;
+  duration: number;
+  toLabel: string;
+}
+
 /**
  * Shortest-hop next portal hint on current map toward targetMapId via BFS across MAP_DEFINITIONS.
  */
@@ -304,6 +312,9 @@ export class CanvasRenderer {
   private bursts: ActiveBurst[] = [];
   private popups: FloatingPopup[] = [];
   private petals: PetalParticle[] = [];
+
+  private snapshotCanvas: HTMLCanvasElement | null = null;
+  private roomTransition: ActiveRoomTransition | null = null;
 
   constructor(canvas: HTMLCanvasElement, engine: TacticalGridEngine, sound: SoundSynth) {
     this.canvas = canvas;
@@ -403,6 +414,34 @@ export class CanvasRenderer {
       } else if (ev.type === 'shake' && !reduced) {
         this.shakeTimer = 0.22;
         this.shakeIntensity = Math.max(this.shakeIntensity, ev.intensity);
+      } else if (ev.type === 'room_transition') {
+        this.tweens = [];
+        this.beams = [];
+        this.bursts = [];
+        if (!reduced && this.canvas.width > 0 && this.canvas.height > 0) {
+          if (!this.snapshotCanvas) {
+            this.snapshotCanvas = document.createElement('canvas');
+          }
+          if (
+            this.snapshotCanvas.width !== this.canvas.width ||
+            this.snapshotCanvas.height !== this.canvas.height
+          ) {
+            this.snapshotCanvas.width = this.canvas.width;
+            this.snapshotCanvas.height = this.canvas.height;
+          }
+          const sctx = this.snapshotCanvas.getContext('2d');
+          if (sctx) {
+            sctx.setTransform(1, 0, 0, 1, 0, 0);
+            sctx.clearRect(0, 0, this.snapshotCanvas.width, this.snapshotCanvas.height);
+            sctx.drawImage(this.canvas, 0, 0);
+          }
+          this.roomTransition = {
+            direction: ev.direction,
+            elapsed: 0,
+            duration: ev.direction === 'teleport' ? 0.22 : 0.28,
+            toLabel: ev.label,
+          };
+        }
       }
     }
   }
@@ -434,6 +473,12 @@ export class CanvasRenderer {
     if (this.shakeTimer > 0) {
       this.shakeTimer = Math.max(0, this.shakeTimer - dt);
       if (this.shakeTimer <= 0) this.shakeIntensity = 0;
+    }
+    if (this.roomTransition) {
+      this.roomTransition.elapsed += dt;
+      if (this.roomTransition.elapsed >= this.roomTransition.duration) {
+        this.roomTransition = null;
+      }
     }
 
     for (const p of this.petals) {
@@ -477,11 +522,57 @@ export class CanvasRenderer {
     const def = MAP_DEFINITIONS[map.mapId];
     const pal = BIOME_PALETTES[def.biome];
 
+    // Compute room-slide / floor-shift transition offsets (Soul Knight style!)
+    const rt = this.roomTransition;
+    let newRoomTx = 0;
+    let newRoomTy = 0;
+    let oldRoomTx = 0;
+    let oldRoomTy = 0;
+    let oldRoomAlpha = 0;
+    if (rt && this.snapshotCanvas) {
+      const t = Math.min(1, rt.elapsed / rt.duration);
+      const ease = 1 - (1 - t) * (1 - t) * (1 - t);
+      if (rt.direction === 'east') {
+        newRoomTx = cssW * (1 - ease);
+        oldRoomTx = -cssW * ease;
+        oldRoomAlpha = 1;
+      } else if (rt.direction === 'west') {
+        newRoomTx = -cssW * (1 - ease);
+        oldRoomTx = cssW * ease;
+        oldRoomAlpha = 1;
+      } else if (rt.direction === 'south') {
+        newRoomTy = cssH * (1 - ease);
+        oldRoomTy = -cssH * ease;
+        oldRoomAlpha = 1;
+      } else if (rt.direction === 'north') {
+        newRoomTy = -cssH * (1 - ease);
+        oldRoomTy = cssH * ease;
+        oldRoomAlpha = 1;
+      } else if (rt.direction === 'up') {
+        newRoomTy = -28 * (1 - ease);
+        oldRoomTy = 26 * ease;
+        oldRoomAlpha = 1 - ease;
+      } else if (rt.direction === 'down') {
+        newRoomTy = 28 * (1 - ease);
+        oldRoomTy = -26 * ease;
+        oldRoomAlpha = 1 - ease;
+      } else {
+        oldRoomAlpha = 1 - ease;
+      }
+    }
+
     // Background fill
     ctx.fillStyle = pal.bg;
     ctx.fillRect(0, 0, cssW, cssH);
 
     // Subtle twinkling stars in night_rooftop biome
+    ctx.save();
+    if (newRoomTx !== 0 || newRoomTy !== 0) {
+      ctx.translate(newRoomTx, newRoomTy);
+      ctx.fillStyle = pal.bg;
+      ctx.fillRect(0, 0, cssW, cssH);
+    }
+
     if (pal.stars) {
       ctx.save();
       for (let i = 0; i < 36; i++) {
@@ -635,6 +726,16 @@ export class CanvasRenderer {
       }
       ctx.restore();
     }
+
+    ctx.restore();
+
+    // Draw outgoing room snapshot sliding/fading cleanly out during room transition
+    if (rt && this.snapshotCanvas && oldRoomAlpha > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = oldRoomAlpha;
+      ctx.drawImage(this.snapshotCanvas, oldRoomTx, oldRoomTy, cssW, cssH);
+      ctx.restore();
+    }
   }
 
   private drawTiles(ctx: CanvasRenderingContext2D, map: RuntimeMapState, pal: Palette): void {
@@ -670,7 +771,7 @@ export class CanvasRenderer {
           continue;
         }
 
-        if (tile === 'path') {
+        if (tile === 'path' || tile === 'portal') {
           ctx.fillStyle = checker ? pal.pathA : pal.pathB;
         } else if (tile === 'plaza' || tile === 'podium') {
           ctx.fillStyle = checker ? pal.plazaA : pal.plazaB;
@@ -883,13 +984,10 @@ export class CanvasRenderer {
     const pulse = 0.55 + Math.sin(this.elapsed * 4.2) * 0.35;
 
     let hintPt: Point | null = null;
-    let label = '';
     if (lvl.targetMapId === map.mapId) {
       hintPt = lvl.targetPos;
-      label = '签到讲台';
     } else {
       hintPt = findNextPortalToward(map.mapId, lvl.targetMapId);
-      label = '赶课方向';
     }
     if (!hintPt) return;
 
@@ -902,17 +1000,22 @@ export class CanvasRenderer {
     ctx.arc(cx, cy, ts * (0.42 + (1 - pulse) * 0.18), 0, Math.PI * 2);
     ctx.stroke();
 
-    // Floating gold badge
-    const bob = Math.sin(this.elapsed * 3.8) * 3;
-    const badgeY = hintPt.y * ts - 10 + bob;
+    // Clean golden ★ icon beacon (no wordy text pill!)
+    const bob = Math.sin(this.elapsed * 3.8) * 2.5;
+    const badgeX = Math.max(14, Math.min(map.width * ts - 14, cx));
+    const badgeY =
+      hintPt.y === 0
+        ? (hintPt.y + 1) * ts + 8 + bob
+        : Math.max(12, Math.min(map.height * ts - 12, hintPt.y * ts - 8 + bob));
     ctx.fillStyle = '#e89624';
-    this.roundRect(ctx, cx - 28, badgeY - 10, 56, 18, 9);
+    ctx.beginPath();
+    ctx.arc(badgeX, badgeY, 9, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#fff';
-    ctx.font = '700 10px sans-serif';
+    ctx.font = '800 11px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(label, cx, badgeY - 1);
+    ctx.fillText('★', badgeX, badgeY + 0.5);
     ctx.restore();
   }
 
@@ -1036,12 +1139,12 @@ export class CanvasRenderer {
       if (arrow.outcome !== 'move') {
         const tag =
           arrow.outcome === 'drown'
-            ? '落水!'
+            ? '落水'
             : arrow.outcome === 'wall_slam'
-              ? '撞墙!'
+              ? '撞墙'
               : arrow.outcome === 'bump'
-                ? '互撞!'
-                : '滑冰!';
+                ? '互撞'
+                : '滑冰';
         const tx = (arrow.to.x + 0.5) * ts;
         const ty = arrow.to.y * ts + 4;
         ctx.fillStyle = col;
@@ -1060,30 +1163,168 @@ export class CanvasRenderer {
     const def = MAP_DEFINITIONS[map.mapId];
     const ts = this.tileSize;
 
-    // Portals
+    // Open Wall Doorways & Vertical Stairs/Elevators (Soul Knight room-grid style!)
     for (const p of def.portals) {
-      const cx = (p.x + 0.5) * ts;
-      const cy = (p.y + 0.5) * ts;
-      const r = ts * 0.34;
-      const spin = this.elapsed * 1.8;
+      const tiles = getPortalTiles(p);
+      const isVertical = p.direction === 'up' || p.direction === 'down';
+      const targetDef = MAP_DEFINITIONS[p.targetMapId];
+      const pulse = 0.5 + 0.5 * Math.sin(this.elapsed * 3.4);
 
-      ctx.save();
-      ctx.fillStyle = 'rgba(72, 149, 239, 0.24)';
-      ctx.beginPath();
-      ctx.arc(cx, cy, r * 1.12, 0, Math.PI * 2);
-      ctx.fill();
+      if (isVertical) {
+        // Elevator (6# dorm) or Staircase (Teach 3 3A/3B)
+        const px = p.x * ts;
+        const py = p.y * ts;
+        const cx = px + ts * 0.5;
+        const cy = py + ts * 0.5;
+        const isUp = p.direction === 'up';
+        const accent = isUp ? '#6c5ce7' : '#3f7fd4';
 
-      ctx.strokeStyle = '#3f7fd4';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, spin, spin + Math.PI * 1.4);
-      ctx.stroke();
+        ctx.save();
+        // Platform recess
+        ctx.fillStyle = isUp ? 'rgba(108, 92, 231, 0.16)' : 'rgba(63, 127, 212, 0.16)';
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 2;
+        this.roundRect(ctx, px + 3, py + 3, ts - 6, ts - 6, 7);
+        ctx.fill();
+        ctx.stroke();
 
-      ctx.fillStyle = '#3f7fd4';
-      ctx.beginPath();
-      ctx.arc(cx, cy, r * 0.38, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+        // Crisp stair treads
+        ctx.strokeStyle = 'rgba(43, 53, 72, 0.34)';
+        ctx.lineWidth = 1.4;
+        for (let s = 1; s <= 3; s++) {
+          const sy = py + ts * (0.2 + s * 0.16);
+          ctx.beginPath();
+          ctx.moveTo(px + ts * 0.2, sy);
+          ctx.lineTo(px + ts * 0.8, sy);
+          ctx.stroke();
+        }
+
+        // Animated vertical direction arrow badge
+        const bob = (isUp ? -1 : 1) * pulse * 2.4;
+        ctx.fillStyle = accent;
+        ctx.beginPath();
+        if (isUp) {
+          ctx.moveTo(cx, cy - ts * 0.26 + bob);
+          ctx.lineTo(cx + ts * 0.2, cy + ts * 0.08 + bob);
+          ctx.lineTo(cx - ts * 0.2, cy + ts * 0.08 + bob);
+        } else {
+          ctx.moveTo(cx, cy + ts * 0.26 + bob);
+          ctx.lineTo(cx + ts * 0.2, cy - ts * 0.08 + bob);
+          ctx.lineTo(cx - ts * 0.2, cy - ts * 0.08 + bob);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else {
+        // Cardinal open wall corridor doorway (2-3 tiles wide!)
+        const minX = Math.min(...tiles.map((t) => t.x));
+        const maxX = Math.max(...tiles.map((t) => t.x));
+        const minY = Math.min(...tiles.map((t) => t.y));
+        const maxY = Math.max(...tiles.map((t) => t.y));
+
+        const rx = minX * ts;
+        const ry = minY * ts;
+        const rw = (maxX - minX + 1) * ts;
+        const rh = (maxY - minY + 1) * ts;
+
+        ctx.save();
+        // Warm recessed corridor threshold highlight
+        const grad =
+          p.direction === 'east'
+            ? ctx.createLinearGradient(rx, ry, rx + rw, ry)
+            : p.direction === 'west'
+              ? ctx.createLinearGradient(rx + rw, ry, rx, ry)
+              : p.direction === 'south'
+                ? ctx.createLinearGradient(rx, ry, rx, ry + rh)
+                : ctx.createLinearGradient(rx, ry + rh, rx, ry);
+        grad.addColorStop(0, 'rgba(63, 127, 212, 0.08)');
+        grad.addColorStop(1, 'rgba(63, 127, 212, 0.28)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(rx, ry, rw, rh);
+
+        // Archway stone jamb caps flanking the corridor opening
+        ctx.fillStyle = pal.wallFront;
+        const cap = Math.max(4, Math.round(ts * 0.13));
+        if (p.direction === 'north' || p.direction === 'south') {
+          ctx.fillRect(rx, ry, cap, rh);
+          ctx.fillRect(rx + rw - cap, ry, cap, rh);
+        } else {
+          ctx.fillRect(rx, ry, rw, cap);
+          ctx.fillRect(rx, ry + rh - cap, rw, cap);
+        }
+
+        // Crisp glowing outward chevron on center tile of doorway
+        const cx = (p.x + 0.5) * ts;
+        const cy = (p.y + 0.5) * ts;
+        const slide = (pulse - 0.5) * 4.5;
+        const sz = ts * 0.2;
+        ctx.strokeStyle = `rgba(43, 98, 178, ${0.62 + pulse * 0.34})`;
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        if (p.direction === 'east') {
+          ctx.moveTo(cx - sz * 0.5 + slide, cy - sz);
+          ctx.lineTo(cx + sz * 0.6 + slide, cy);
+          ctx.lineTo(cx - sz * 0.5 + slide, cy + sz);
+        } else if (p.direction === 'west') {
+          ctx.moveTo(cx + sz * 0.5 - slide, cy - sz);
+          ctx.lineTo(cx - sz * 0.6 - slide, cy);
+          ctx.lineTo(cx + sz * 0.5 - slide, cy + sz);
+        } else if (p.direction === 'south') {
+          ctx.moveTo(cx - sz, cy - sz * 0.5 + slide);
+          ctx.lineTo(cx, cy + sz * 0.6 + slide);
+          ctx.lineTo(cx + sz, cy - sz * 0.5 + slide);
+        } else {
+          ctx.moveTo(cx - sz, cy + sz * 0.5 - slide);
+          ctx.lineTo(cx, cy - sz * 0.6 - slide);
+          ctx.lineTo(cx + sz, cy + sz * 0.5 - slide);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Show clean short destination label only on hover or immediately adjacent (dist <= 2)
+      const dist = Math.min(
+        ...tiles.map((t) => Math.abs(t.x - this.engine.player.x) + Math.abs(t.y - this.engine.player.y)),
+      );
+      const isHovered =
+        this.engine.hoveredTile !== null &&
+        tiles.some((t) => t.x === this.engine.hoveredTile!.x && t.y === this.engine.hoveredTile!.y);
+
+      if (dist <= 2 || isHovered) {
+        const tagText = targetDef.shortName;
+
+        let lx = (p.x + 0.5) * ts;
+        let ly = (p.y + 0.5) * ts;
+        if (p.direction === 'north') ly = ts * 0.52;
+        else if (p.direction === 'south') ly = (map.height - 0.48) * ts;
+        else if (p.direction === 'west') {
+          lx = ts * 1.75;
+          ly = (Math.min(...tiles.map((t) => t.y)) - 0.38) * ts;
+        } else if (p.direction === 'east') {
+          lx = (map.width - 1.75) * ts;
+          ly = (Math.min(...tiles.map((t) => t.y)) - 0.38) * ts;
+        } else {
+          ly = (p.y - 0.42) * ts;
+        }
+
+        ctx.save();
+        ctx.font = '800 11px "PingFang SC", "Microsoft YaHei", sans-serif';
+        const tw = Math.max(36, ctx.measureText(tagText).width + 8);
+        const clampedX = Math.max(tw / 2 + 6, Math.min(map.width * ts - tw / 2 - 6, lx));
+        const clampedY = Math.max(12, Math.min(map.height * ts - 12, ly));
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 3.2;
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = 'rgba(253, 250, 242, 0.92)';
+        ctx.strokeText(tagText, clampedX, clampedY);
+        ctx.fillStyle = isVertical ? '#5b3fd4' : pal.ink;
+        ctx.fillText(tagText, clampedX, clampedY);
+        ctx.restore();
+      }
     }
 
     // Interactables (cat, coffee, shrine, podium)

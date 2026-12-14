@@ -19,7 +19,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ existingSave, onStartN
 
   return (
     <div className="title-backdrop">
-      <div className="card title-card">
+      <div className="title-card">
         <h1 className="title-heading">
           <img
             src="./membrane-icon.png"
@@ -28,7 +28,6 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ existingSave, onStartN
           />
           <span>膜 · 赶课 2D</span>
         </h1>
-        <p className="title-sub">回合制方格校园战术 Roguelike</p>
 
         <div className="title-cta-stack">
           <button
@@ -46,7 +45,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ existingSave, onStartN
 
           {existingSave && (
             <button type="button" className="btn btn-gold" onClick={() => onContinue(existingSave)}>
-              ▶ 继续存档（{existingSave.profile.playerName} · 第 {existingSave.levelIndex + 1} 节）
+              ▶ 继续 · 第 {existingSave.levelIndex + 1} 节
             </button>
           )}
 
@@ -68,7 +67,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ existingSave, onStartN
               className="btn"
               onClick={() => setShowCustom((v) => !v)}
             >
-              🎨 {showCustom ? '收起定制' : `${selectedDept.icon} ${selectedDept.name} · 角色定制`}
+              🎨 {showCustom ? '收起' : `${selectedDept.icon} 角色`}
             </button>
           </div>
         </div>
@@ -94,7 +93,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ existingSave, onStartN
                   placeholder="输入昵称"
                 />
                 <div style={{ fontSize: 11, color: selectedDept.color, fontWeight: 700, marginTop: 3 }}>
-                  {selectedDept.full} · {selectedDept.motto}
+                  {selectedDept.motto}
                 </div>
               </div>
             </div>

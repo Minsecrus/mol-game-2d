@@ -1,5 +1,5 @@
 import React from 'react';
-import { DEPTS, SUBJECTS, calcSkillCost, calcSkillRange } from '@/game/data';
+import { SUBJECTS, calcSkillCost, calcSkillRange } from '@/game/data';
 import { ALL_BOSS_CATALOG } from '@/game/maps';
 import type { HudSnapshot } from '@/game/types';
 
@@ -9,20 +9,16 @@ interface TranscriptModalProps {
 }
 
 export const TranscriptModal: React.FC<TranscriptModalProps> = ({ hud, onClose }) => {
-  const dept = DEPTS[hud.profile.deptId];
-
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="card modal-panel" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <div>
-            <h2>🎓 电子成绩单 · {hud.profile.playerName}</h2>
-            <div style={{ fontSize: 12, color: '#5b677e', marginTop: 3 }}>
-              {dept.icon} {dept.full} · 加权总 GPA <strong style={{ color: '#c27210' }}>{hud.weightedGpa.toFixed(2)}</strong>（{hud.gpaRank}）
-            </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <h2>🎓 成绩单</h2>
+            <span className="gpa-inline">GPA {hud.weightedGpa.toFixed(2)}</span>
           </div>
           <button type="button" className="btn btn-sm" onClick={onClose}>
-            关闭 [Tab]
+            ✕
           </button>
         </div>
 
@@ -36,46 +32,44 @@ export const TranscriptModal: React.FC<TranscriptModalProps> = ({ hud, onClose }
             return (
               <div key={sub.id} className="subject-row">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ fontWeight: 800, fontSize: 13.5, color: sub.color }}>
+                  <div style={{ fontWeight: 800, fontSize: 13, color: sub.color }}>
                     [{sub.hotkey}] {sub.icon} {sub.name}
                   </div>
-                  <div style={{ fontWeight: 800, fontSize: 13.5, color: awake ? '#c27210' : '#2b3548' }}>
-                    {g.toFixed(1)} {awake ? '★3.7觉醒' : ''}
+                  <div style={{ fontWeight: 800, fontSize: 13, color: awake ? '#c27210' : '#2b3548' }}>
+                    {g.toFixed(1)}
+                    {awake ? '★' : ''}
                   </div>
                 </div>
                 <div style={{ fontSize: 11, color: '#5b677e', marginTop: 3 }}>
-                  技能：{sub.skillName} · 消耗 {cost} 精神 · 射程 {range > 0 ? `${range} 格` : '自身'} · {sub.credits} 学分
+                  {cost}⚡ · {range > 0 ? `${range}格` : '自身'} · {awake ? sub.upgrade37Tip : sub.shortTip}
                 </div>
                 <div className="bar-track" style={{ marginTop: 6, height: 6 }}>
                   <div className="bar-fill" style={{ width: `${prog}%`, background: sub.color }} />
-                </div>
-                <div style={{ fontSize: 10.5, color: awake ? '#9e5d10' : '#6c778c', marginTop: 4 }}>
-                  {awake ? sub.upgrade37Tip : sub.shortTip}
                 </div>
               </div>
             );
           })}
         </div>
 
-        <h3 style={{ margin: '16px 0 8px', fontSize: 14 }}>
-          👑 巨佬膜服印章（{hud.defeatedBossIds.length} / {ALL_BOSS_CATALOG.length}）
+        <h3 style={{ margin: '14px 0 8px', fontSize: 13.5 }}>
+          👑 巨佬 {hud.defeatedBossIds.length}/{ALL_BOSS_CATALOG.length}
         </h3>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {ALL_BOSS_CATALOG.map((b) => {
             const ok = hud.defeatedBossIds.includes(b.id);
             return (
               <div
                 key={b.id}
                 style={{
-                  padding: '5px 9px',
-                  borderRadius: 9,
-                  border: `1.5px solid ${ok ? '#359c6a' : 'rgba(43,53,72,0.22)'}`,
-                  background: ok ? '#e8f7ef' : '#f4eee0',
+                  padding: '5px 10px',
+                  borderRadius: 8,
+                  background: ok ? '#e1f5ea' : '#f3ede0',
+                  color: ok ? '#1f6f4a' : '#5b677e',
                   fontSize: 11.5,
                   fontWeight: 700,
                 }}
               >
-                {ok ? '✅' : '⬜'} {b.name} <span style={{ fontWeight: 400, color: '#5b677e' }}>({b.zoneName})</span>
+                {ok ? '✅' : '⬜'} {b.name}
               </div>
             );
           })}
@@ -84,19 +78,19 @@ export const TranscriptModal: React.FC<TranscriptModalProps> = ({ hud, onClose }
         <div className="stats-grid">
           <div className="stat-box">
             <strong>{hud.stats.defeatedMembranes}</strong>
-            <span>已膜服数量</span>
+            <span>膜服</span>
           </div>
           <div className="stat-box">
             <strong>{hud.stats.wallSlams}</strong>
-            <span>撞墙晕眩</span>
+            <span>撞墙</span>
           </div>
           <div className="stat-box">
             <strong>{hud.stats.drowns}</strong>
-            <span>推入落水</span>
+            <span>落水</span>
           </div>
           <div className="stat-box">
             <strong>{hud.stats.friendlyFireHits}</strong>
-            <span>互膜反噬</span>
+            <span>互膜</span>
           </div>
         </div>
       </div>

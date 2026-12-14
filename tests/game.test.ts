@@ -8,7 +8,16 @@ import {
   calcWeightedGpa,
 } from '@/game/data';
 import { TacticalGridEngine } from '@/game/engine';
-import { ALL_BOSS_CATALOG, MAP_DEFINITIONS, MAP_ORDER, isTileWalkable, parseMapTiles } from '@/game/maps';
+import {
+  ALL_BOSS_CATALOG,
+  MAP_DEFINITIONS,
+  MAP_ORDER,
+  ROOM_GRID_COLS,
+  ROOM_GRID_ROWS,
+  getPortalTiles,
+  isTileWalkable,
+  parseMapTiles,
+} from '@/game/maps';
 import { createDefaultProfile } from '@/game/save';
 import type { MapId } from '@/game/types';
 
@@ -33,8 +42,12 @@ describe('Fictional Grid Maps Integrity & Topology', () => {
         expect(tb === 'warp_a' || tb === 'warp_b', `${id} warp ${w.id} B`).toBe(true);
       }
 
+      const ownedPortalKeys = new Set<string>();
       for (const p of def.portals) {
-        expect(tiles[p.y][p.x], `${id} portal at (${p.x},${p.y})`).toBe('portal');
+        for (const pt of getPortalTiles(p)) {
+          expect(tiles[pt.y][pt.x], `${id} portal at (${pt.x},${pt.y})`).toBe('portal');
+          ownedPortalKeys.add(`${pt.x},${pt.y}`);
+        }
         const targetDef = MAP_DEFINITIONS[p.targetMapId];
         const targetTiles = parseMapTiles(targetDef);
         expect(p.targetX >= 0 && p.targetX < targetDef.width, `${id} -> ${p.targetMapId} X`).toBe(true);
@@ -43,6 +56,19 @@ describe('Fictional Grid Maps Integrity & Topology', () => {
           isTileWalkable(targetTiles[p.targetY][p.targetX]),
           `${id} -> ${p.targetMapId} landing (${p.targetX},${p.targetY}) walkable`,
         ).toBe(true);
+        expect(
+          targetTiles[p.targetY][p.targetX] !== 'portal',
+          `${id} -> ${p.targetMapId} landing (${p.targetX},${p.targetY}) not on portal`,
+        ).toBe(true);
+      }
+
+      // Ensure no orphan 'P' tiles exist in ASCII without a PortalDef
+      for (let y = 0; y < def.height; y++) {
+        for (let x = 0; x < def.width; x++) {
+          if (tiles[y][x] === 'portal') {
+            expect(ownedPortalKeys.has(`${x},${y}`), `${id} orphan portal at (${x},${y})`).toBe(true);
+          }
+        }
       }
 
       for (const inter of def.interactables) {
@@ -68,7 +94,52 @@ describe('Fictional Grid Maps Integrity & Topology', () => {
     }
   });
 
-  it('ensures all 6 fictional maps form a single connected graph and every Class Level podium is valid', () => {
+  it('enforces strict 6×4 orthogonal room-grid placement, wall alignment, and bidirectional doorways', () => {
+    const occupied = new Set<string>();
+
+    for (const id of MAP_ORDER) {
+      const def = MAP_DEFINITIONS[id];
+      const { gx, gy, floor } = def.grid;
+      expect(gx >= 0 && gx < ROOM_GRID_COLS, `${id} gx`).toBe(true);
+      expect(gy >= 0 && gy < ROOM_GRID_ROWS, `${id} gy`).toBe(true);
+      expect(floor === 0 || floor === 1, `${id} floor`).toBe(true);
+
+      const key = `${gx},${gy},${floor}`;
+      expect(occupied.has(key), `duplicate room-grid slot ${key} for ${id}`).toBe(false);
+      occupied.add(key);
+
+      for (const p of def.portals) {
+        const target = MAP_DEFINITIONS[p.targetMapId];
+        const dx = target.grid.gx - gx;
+        const dy = target.grid.gy - gy;
+        const df = target.grid.floor - floor;
+
+        if (p.direction === 'east') {
+          expect([dx, dy], `${id} east -> ${target.id}`).toEqual([1, 0]);
+          for (const pt of getPortalTiles(p)) expect(pt.x, `${id} east wall`).toBe(def.width - 1);
+        } else if (p.direction === 'west') {
+          expect([dx, dy], `${id} west -> ${target.id}`).toEqual([-1, 0]);
+          for (const pt of getPortalTiles(p)) expect(pt.x, `${id} west wall`).toBe(0);
+        } else if (p.direction === 'north') {
+          expect([dx, dy], `${id} north -> ${target.id}`).toEqual([0, -1]);
+          for (const pt of getPortalTiles(p)) expect(pt.y, `${id} north wall`).toBe(0);
+        } else if (p.direction === 'south') {
+          expect([dx, dy], `${id} south -> ${target.id}`).toEqual([0, 1]);
+          for (const pt of getPortalTiles(p)) expect(pt.y, `${id} south wall`).toBe(def.height - 1);
+        } else if (p.direction === 'up') {
+          expect([dx, dy, df], `${id} up -> ${target.id}`).toEqual([0, 0, 1]);
+        } else if (p.direction === 'down') {
+          expect([dx, dy, df], `${id} down -> ${target.id}`).toEqual([0, 0, -1]);
+        }
+
+        // Bidirectional connection exists
+        const hasBack = target.portals.some((rp) => rp.targetMapId === id);
+        expect(hasBack, `${id} -> ${target.id} missing return portal`).toBe(true);
+      }
+    }
+  });
+
+  it('ensures all 19 fictional maps form a single connected graph and every Class Level podium is valid', () => {
     const visited = new Set<MapId>(['dorm_courtyard']);
     const queue: MapId[] = ['dorm_courtyard'];
     while (queue.length > 0) {
@@ -275,15 +346,25 @@ describe('Rewritten Grid Tactical Rules & Combat Combos', () => {
     expect(map.tiles[9][18]).toBe('gate_open');
   });
 
-  it('completes Class 1 when crossing portal to emerald_lake and stepping onto the podium', () => {
+  it('completes Class 1 when crossing wide east doorway to emerald_lake and emits room_transition', () => {
     const engine = new TacticalGridEngine();
     engine.startNewGame(createDefaultProfile(), 'campaign');
+    engine.consumeVisualEvents();
 
-    // Step onto east portal of dorm_courtyard at (20,8)
-    engine.player.x = 19;
-    engine.player.y = 8;
+    // Step through top lane of wide east doorway of dorm_courtyard at (21,7) -> aligns laterally to (1,8)!
+    engine.player.x = 20;
+    engine.player.y = 7;
     expect(engine.movePlayer('right')).toBe(true);
     expect(engine.currentMapId).toBe('emerald_lake');
+    expect(engine.player.x).toBe(1);
+    expect(engine.player.y).toBe(8);
+
+    const events = engine.consumeVisualEvents();
+    expect(
+      events.some(
+        (e) => e.type === 'room_transition' && e.direction === 'east' && e.toMapId === 'emerald_lake',
+      ),
+    ).toBe(true);
 
     // Move onto Class 1 Podium at (12,9)
     engine.player.x = 11;

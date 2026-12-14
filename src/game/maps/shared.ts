@@ -1,4 +1,4 @@
-import type { MapDefinition, TileKind } from '@/game/types';
+import type { MapDefinition, Point, PortalDef, TileKind } from '@/game/types';
 
 export const CHAR_TO_TILE: Record<string, TileKind> = {
   '#': 'wall',
@@ -48,4 +48,20 @@ export function isTileFastForBike(tile: TileKind): boolean {
 
 export function isTileOpaqueToLine(tile: TileKind): boolean {
   return tile === 'wall' || tile === 'gate_closed';
+}
+
+/** Return all trigger tiles belonging to a doorway/portal (center + extra wide-door tiles). */
+export function getPortalTiles(portal: PortalDef): Point[] {
+  return portal.extraTiles && portal.extraTiles.length > 0
+    ? [{ x: portal.x, y: portal.y }, ...portal.extraTiles]
+    : [{ x: portal.x, y: portal.y }];
+}
+
+/** Find the PortalDef triggered by stepping on or hovering (x, y). */
+export function findPortalAt(def: MapDefinition, x: number, y: number): PortalDef | undefined {
+  return def.portals.find(
+    (p) =>
+      (p.x === x && p.y === y) ||
+      Boolean(p.extraTiles?.some((t) => t.x === x && t.y === y)),
+  );
 }

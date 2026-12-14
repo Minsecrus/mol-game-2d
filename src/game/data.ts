@@ -37,7 +37,7 @@ export const DEPTS: Record<DeptId, DeptSpec> = {
     softBg: '#fcebf2',
     icon: '∑',
     bonusSubjects: ['mathanalysis', 'linearalgebra'],
-    motto: '数分与线代成长 +45%',
+    motto: '数分/线代 +45%',
   },
   physics: {
     id: 'physics',
@@ -47,7 +47,7 @@ export const DEPTS: Record<DeptId, DeptSpec> = {
     softBg: '#e9f2fc',
     icon: 'Φ',
     bonusSubjects: ['mechanics', 'electromagnetism'],
-    motto: '力学与电磁成长 +45%',
+    motto: '力学/电磁 +45%',
   },
   chem: {
     id: 'chem',
@@ -57,7 +57,7 @@ export const DEPTS: Record<DeptId, DeptSpec> = {
     softBg: '#e8f7ef',
     icon: '⚗',
     bonusSubjects: ['chemistry'],
-    motto: '冰火化学成长 +50%',
+    motto: '无机 +50%',
   },
   info: {
     id: 'info',
@@ -67,7 +67,7 @@ export const DEPTS: Record<DeptId, DeptSpec> = {
     softBg: '#f0ecfc',
     icon: '⌘',
     bonusSubjects: ['programming'],
-    motto: '程设防火墙成长 +50%',
+    motto: '程设 +50%',
   },
   bio: {
     id: 'bio',
@@ -77,7 +77,7 @@ export const DEPTS: Record<DeptId, DeptSpec> = {
     softBg: '#e6f7f3',
     icon: '☣',
     bonusSubjects: ['biology'],
-    motto: '生安菌落成长 +50%',
+    motto: '生安 +50%',
   },
   shaopin: {
     id: 'shaopin',
@@ -87,7 +87,7 @@ export const DEPTS: Record<DeptId, DeptSpec> = {
     softBg: '#fdf3e4',
     icon: '★',
     bonusSubjects: ['mathanalysis', 'mechanics', 'programming'],
-    motto: '全学科均衡成长 +22%',
+    motto: '全科 +22%',
   },
 };
 
@@ -126,8 +126,8 @@ export const SUBJECTS: SubjectSpec[] = [
     baseRange: 4,
     targetPattern: 'line',
     dependencies: [],
-    shortTip: '沿直线发射数列射线，击中首个目标并造成伤害。',
-    upgrade37Tip: 'GPA≥3.7：穿透整行所有膜，并施加「极限萎缩」（伤害减半 + 击退 1 格）。',
+    shortTip: '直线穿刺伤害',
+    upgrade37Tip: '穿透整行 + 萎缩击退',
   },
   {
     id: 'linearalgebra',
@@ -144,8 +144,8 @@ export const SUBJECTS: SubjectSpec[] = [
     baseRange: 4,
     targetPattern: 'any_entity_or_crate',
     dependencies: [{ id: 'mathanalysis', weight: 0.5 }],
-    shortTip: '与视野内任意膜或刚体箱互换格子，并冻结其下回合意图（绝佳互膜借刀神技！）。',
-    upgrade37Tip: 'GPA≥3.7：转置后在目标落点四周十字爆发 10 点正交震荡伤害，完美配合互膜反噬！',
+    shortTip: '换位 + 冻结意图',
+    upgrade37Tip: '换位冻招 + 十字震荡',
   },
   {
     id: 'mechanics',
@@ -165,8 +165,8 @@ export const SUBJECTS: SubjectSpec[] = [
       { id: 'mathanalysis', weight: 0.6 },
       { id: 'linearalgebra', weight: 0.15 },
     ],
-    shortTip: '对膜/箱子：沿直线强力猛推 2 格（撞墙晕眩、互撞双伤、落水秒服、冰面滑行！）；对空地：召唤刚体箱。',
-    upgrade37Tip: 'GPA≥3.7：推力提升至 3 格且撞击伤害大幅提升！',
+    shortTip: '击退 2 格 / 空地造箱',
+    upgrade37Tip: '强力击退 3 格 / 造箱',
   },
   {
     id: 'electromagnetism',
@@ -186,8 +186,8 @@ export const SUBJECTS: SubjectSpec[] = [
       { id: 'mathanalysis', weight: 0.5 },
       { id: 'linearalgebra', weight: 0.1 },
     ],
-    shortTip: '沿直线电弧瞬移穿透敌人与湖水；路径触及水域时触发全湖连锁感电！',
-    upgrade37Tip: 'GPA≥3.7：落点自带 1 回合洛伦兹斥力环，弹飞并震伤贴身来袭之膜。',
+    shortTip: '直线闪现 + 湖水感电',
+    upgrade37Tip: '闪现感电 + 1回合斥力环',
   },
   {
     id: 'chemistry',
@@ -204,8 +204,8 @@ export const SUBJECTS: SubjectSpec[] = [
     baseRange: 3,
     targetPattern: 'lob_cross',
     dependencies: [{ id: 'mathanalysis', weight: 0.3 }],
-    shortTip: '抛投十字范围药剂（按 [R] 切冰/火）：制冷造冰面+缓速断招；加热造灼热格+融冰成水！',
-    upgrade37Tip: 'GPA≥3.7：十字范围威力增强，制冷附带冻结眩晕，加热使目标额外易击退。',
+    shortTip: '[R] 切冰造面 / 切火融冰',
+    upgrade37Tip: '强化十字：冰冻眩晕 / 火增击退',
   },
   {
     id: 'programming',
@@ -225,8 +225,8 @@ export const SUBJECTS: SubjectSpec[] = [
       { id: 'linearalgebra', weight: 0.45 },
       { id: 'mathanalysis', weight: 0.15 },
     ],
-    shortTip: '展开 2 回合免疫护盾，完全抵挡伤害与掉 GPA，并反伤近身膜拜！',
-    upgrade37Tip: 'GPA≥3.7：每 3 回合可触发 1 次不消耗回合的「异步瞬发防火墙」！',
+    shortTip: '2 回合无敌护盾 + 反伤',
+    upgrade37Tip: '无敌护盾（每 3 回合瞬发）',
   },
   {
     id: 'biology',
@@ -243,8 +243,8 @@ export const SUBJECTS: SubjectSpec[] = [
     baseRange: 3,
     targetPattern: 'lob_bio',
     dependencies: [{ id: 'chemistry', weight: 0.5 }],
-    shortTip: '投掷十字菌落区，使膜中毒持续掉血；中毒的膜贴近同伴时会自动传染扩散！',
-    upgrade37Tip: 'GPA≥3.7：菌落持续更久且中毒伤害大幅提高。',
+    shortTip: '十字中毒 + 贴身传染',
+    upgrade37Tip: '强化剧毒传染',
   },
   {
     id: 'novel',
@@ -261,8 +261,8 @@ export const SUBJECTS: SubjectSpec[] = [
     baseRange: 0,
     targetPattern: 'self',
     dependencies: [],
-    shortTip: '0 消耗瞬间恢复精神力与心态值（温馨提示：总 GPA 越高，摸鱼爽感略微下降！）。',
-    upgrade37Tip: 'GPA≥3.7：额外驱散不良状态并附带 1 回合轻步疾走。',
+    shortTip: '0 耗回蓝回血',
+    upgrade37Tip: '0 耗回蓝回血 + 驱散疾走',
   },
 ];
 
@@ -292,7 +292,7 @@ export const CLASS_LEVELS: ClassLevelSpec[] = [
     title: '第 2 节 · 数学分析大课',
     courseName: '数学分析与几何拓扑',
     subjectId: 'mathanalysis',
-    subtitle: '跨过北虹桥进入星环数理广场，善用立柱撞墙与矩阵转置突破讲台',
+    subtitle: '跨过东虹桥进入星环数理广场，善用立柱撞墙与矩阵转置突破讲台',
     startMapId: 'emerald_lake',
     startPos: { x: 12, y: 9 },
     targetMapId: 'math_plaza',

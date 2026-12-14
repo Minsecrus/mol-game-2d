@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { SoundSynth } from '@/audio/SoundSynth';
 import { SUBJECTS, SUBJECT_MAP, calcSkillCost } from '@/game/data';
 import { TacticalGridEngine } from '@/game/engine';
-import { ALL_BOSS_CATALOG } from '@/game/maps';
+import { ALL_BOSS_CATALOG, MAP_DEFINITIONS } from '@/game/maps';
 import { clearSaveGame, loadSaveGame } from '@/game/save';
 import type {
   Direction,
@@ -15,6 +15,7 @@ import type {
 } from '@/game/types';
 import { CanvasRenderer } from '@/render/CanvasRenderer';
 import { AtlasModal } from '@/ui/AtlasModal';
+import { RoomMinimap } from '@/ui/RoomMinimap';
 import { SettingsModal } from '@/ui/SettingsModal';
 import { TitleScreen } from '@/ui/TitleScreen';
 import { TranscriptModal } from '@/ui/TranscriptModal';
@@ -232,9 +233,10 @@ export const App: React.FC = () => {
   const hpPct = Math.max(0, Math.min(100, (hud.player.hp / hud.player.maxHp) * 100));
   const focusPct = Math.max(0, Math.min(100, (hud.player.focus / hud.player.maxFocus) * 100));
   const hoveredSub = hoveredSkillId ? SUBJECT_MAP[hoveredSkillId] : null;
+  const isDarkBiome = MAP_DEFINITIONS[hud.mapId].biome === 'night_rooftop';
 
   return (
-    <div className="app-root">
+    <div className={`app-root ${isDarkBiome ? 'dark-biome' : ''}`}>
       <canvas
         ref={canvasRef}
         className="game-canvas"
@@ -254,10 +256,10 @@ export const App: React.FC = () => {
 
       {hud.phase !== 'title' && (
         <>
-          {/* ─── Slim Single-Row Top HUD ─── */}
+          {/* ─── Bare Floating Top HUD ─── */}
           <div className="hud-top">
-            <div className="card stat-pill">
-              <span className="stat-item" title={`心态值 ${hud.player.hp}/${hud.player.maxHp}`}>
+            <div className="stat-pill">
+              <span className="stat-item" title={`心态 ${hud.player.hp}/${hud.player.maxHp}`}>
                 <span>❤️</span>
                 <span className="mini-bar">
                   <span className="bar-fill" style={{ display: 'block', width: `${hpPct}%`, background: '#e05858' }} />
@@ -265,7 +267,7 @@ export const App: React.FC = () => {
                 <span>{hud.player.hp}</span>
               </span>
 
-              <span className="stat-item" title={`精神力 ${hud.player.focus}/${hud.player.maxFocus}`}>
+              <span className="stat-item" title={`精神 ${hud.player.focus}/${hud.player.maxFocus}`}>
                 <span>⚡</span>
                 <span className="mini-bar">
                   <span className="bar-fill" style={{ display: 'block', width: `${focusPct}%`, background: '#3f7fd4' }} />
@@ -273,35 +275,26 @@ export const App: React.FC = () => {
                 <span>{hud.player.focus}</span>
               </span>
 
-              <span className="gpa-inline" title={`加权 GPA ${hud.weightedGpa.toFixed(2)} (${hud.gpaRank})`}>
-                GPA {hud.weightedGpa.toFixed(2)}
-              </span>
+              <span className="gpa-inline">GPA {hud.weightedGpa.toFixed(2)}</span>
 
               {hud.player.firewallTurns > 0 && (
-                <span className="buff-dot" style={{ background: '#e3faf8' }} title="逻辑防火墙">
+                <span className="buff-dot" title="逻辑防火墙">
                   ⌘{hud.player.firewallTurns}
                 </span>
               )}
               {hud.player.lorentzTurns > 0 && (
-                <span className="buff-dot" style={{ background: '#e5f5fd' }} title="洛伦兹斥力环">
+                <span className="buff-dot" title="洛伦兹斥力环">
                   ⚡{hud.player.lorentzTurns}
                 </span>
               )}
               {hud.player.hasteTurns > 0 && (
-                <span className="buff-dot" style={{ background: '#fff3df' }} title="咖啡/猫咪双动">
+                <span className="buff-dot" title="双动">
                   ☕{hud.player.hasteTurns}
                 </span>
               )}
             </div>
 
-            <div
-              className="card zone-pill"
-              title={
-                hud.activeLevel
-                  ? `${hud.activeLevel.title} → ${hud.activeLevel.targetLabel}`
-                  : hud.mapSubtitle
-              }
-            >
+            <div className="zone-pill">
               <span>{hud.mapName}</span>
               {hud.activeLevel ? (
                 <span
@@ -317,24 +310,24 @@ export const App: React.FC = () => {
             <div className="hud-actions">
               <button
                 type="button"
-                className="btn icon-btn"
-                title="园区地图 [M]"
+                className="icon-btn"
+                title="地图 [M]"
                 onClick={() => setModal('atlas')}
               >
                 🗺️
               </button>
               <button
                 type="button"
-                className="btn icon-btn"
-                title="成绩单 [Tab]"
+                className="icon-btn"
+                title="成绩 [Tab]"
                 onClick={() => setModal('transcript')}
               >
                 🎓
               </button>
               <button
                 type="button"
-                className="btn icon-btn"
-                title="暂停与设置 [Esc]"
+                className="icon-btn"
+                title="设置 [Esc]"
                 onClick={() => setModal('settings')}
               >
                 ⚙️
@@ -342,11 +335,14 @@ export const App: React.FC = () => {
             </div>
           </div>
 
-          {/* Slim Boss Pill (only while undefeated Boss is on map) */}
+          {/* Soul Knight Orthogonal Room-Grid Minimap (top-right under actions) */}
+          <RoomMinimap hud={hud} onOpenAtlas={() => setModal('atlas')} />
+
+          {/* Bare Floating Boss Bar (only while undefeated Boss is on map) */}
           {hud.activeBoss && !hud.activeBoss.defeated && (
-            <div className="card boss-pill">
+            <div className="boss-pill">
               <span>👑 {hud.activeBoss.name}</span>
-              <span className="mini-bar" style={{ width: 64 }}>
+              <span className="mini-bar" style={{ width: 72 }}>
                 <span
                   className="bar-fill"
                   style={{
@@ -383,16 +379,17 @@ export const App: React.FC = () => {
             </div>
           )}
 
-          {/* Context Prompt Pill [E] */}
+          {/* Context Prompt [E] */}
           {hud.adjacentPrompt && !hud.selectedSkillId && (
             <button
               type="button"
-              className="card prompt-pill"
-              style={{ borderColor: hud.adjacentPrompt.accent }}
+              className="prompt-pill"
               onClick={() => engine.interactAdjacent()}
             >
-              <span className="keycap">{hud.adjacentPrompt.key}</span>
-              <span style={{ fontWeight: 800, fontSize: 12.5 }}>{hud.adjacentPrompt.label}</span>
+              <span className="keycap" style={{ background: hud.adjacentPrompt.accent }}>
+                {hud.adjacentPrompt.key}
+              </span>
+              <span style={{ fontWeight: 800, fontSize: 13 }}>{hud.adjacentPrompt.label}</span>
             </button>
           )}
 
@@ -419,12 +416,12 @@ export const App: React.FC = () => {
             <div />
           </div>
 
-          {/* ─── Slim Bottom Skill Dock ─── */}
+          {/* ─── Bare Floating Bottom Skill Row ─── */}
           <div className="hud-bottom">
             {activePreview ? (
-              <div className="card skill-tip-pill">
+              <div className="skill-tip-pill">
                 <span style={{ color: SUBJECT_MAP[activePreview.subjectId].color }}>
-                  {SUBJECT_MAP[activePreview.subjectId].icon} {SUBJECT_MAP[activePreview.subjectId].skillName}
+                  {SUBJECT_MAP[activePreview.subjectId].icon} {SUBJECT_MAP[activePreview.subjectId].short}
                 </span>
                 <span>{activePreview.summary}</span>
                 {activePreview.subjectId === 'chemistry' && (
@@ -434,11 +431,11 @@ export const App: React.FC = () => {
                 )}
               </div>
             ) : hoveredSub ? (
-              <div className="card skill-tip-pill" style={{ pointerEvents: 'none' }}>
+              <div className="skill-tip-pill" style={{ pointerEvents: 'none' }}>
                 <span style={{ color: hoveredSub.color }}>
-                  [{hoveredSub.hotkey}] {hoveredSub.name} · {hoveredSub.skillName}
+                  {hoveredSub.icon} {hoveredSub.short}
                 </span>
-                <span style={{ color: '#5b677e', fontWeight: 600 }}>
+                <span style={{ opacity: 0.78, fontWeight: 700 }}>
                   {(hud.subjectGpas[hoveredSub.id] ?? 1.3) >= 3.7
                     ? hoveredSub.upgrade37Tip
                     : hoveredSub.shortTip}
@@ -446,7 +443,7 @@ export const App: React.FC = () => {
               </div>
             ) : null}
 
-            <div className="card skill-dock">
+            <div className="skill-dock">
               {SUBJECTS.map((sub) => {
                 const gpa = hud.subjectGpas[sub.id] ?? 1.3;
                 const cost = calcSkillCost(sub.id, gpa);
@@ -479,12 +476,12 @@ export const App: React.FC = () => {
                 );
               })}
 
-              <div className="dock-divider" />
+              <div className="dock-gap" />
 
               <button
                 type="button"
                 className={`skill-btn ${hud.player.bikeMode ? 'active-toggle' : ''}`}
-                title="校园单车 [Q]：石道/广场/木桥直冲 2 格"
+                title="单车 [Q]"
                 onClick={() => engine.toggleBike()}
               >
                 <span className="skill-hotkey">Q</span>
@@ -495,7 +492,7 @@ export const App: React.FC = () => {
               <button
                 type="button"
                 className="skill-btn"
-                title="原地休整 1 回合 [Space]：精神力 +3"
+                title="休整 [Space] +3⚡"
                 onClick={() => engine.waitTurn()}
               >
                 <span className="skill-hotkey">␣</span>
@@ -535,23 +532,23 @@ export const App: React.FC = () => {
         <div className="modal-backdrop">
           <div className="card modal-panel" style={{ maxWidth: 420, textAlign: 'center' }}>
             <div style={{ fontSize: 38 }}>🎓</div>
-            <h2 style={{ margin: '6px 0' }}>{hud.classClearSummary.level.title} · 签到成功</h2>
+            <h2 style={{ margin: '6px 0' }}>{hud.classClearSummary.level.title}</h2>
             <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
               <div className="stat-box">
                 <strong>
                   {hud.classClearSummary.turnsUsed}/{hud.classClearSummary.turnBudget}
                 </strong>
-                <span>耗时回合</span>
+                <span>回合</span>
               </div>
               <div className="stat-box">
                 <strong>+{hud.classClearSummary.xpEarned}</strong>
-                <span>学科经验</span>
+                <span>经验</span>
               </div>
               <div className="stat-box">
                 <strong style={{ color: '#c27210' }}>
                   {hud.classClearSummary.newSubjectGpa.toFixed(1)}
                 </strong>
-                <span>{SUBJECT_MAP[hud.classClearSummary.level.subjectId].short} GPA</span>
+                <span>{SUBJECT_MAP[hud.classClearSummary.level.subjectId].short}</span>
               </div>
             </div>
             <div style={{ marginTop: 16, display: 'flex', justifyContent: 'center', gap: 10 }}>
@@ -570,26 +567,26 @@ export const App: React.FC = () => {
         <div className="modal-backdrop">
           <div className="card modal-panel" style={{ maxWidth: 460, textAlign: 'center' }}>
             <div style={{ fontSize: 42 }}>🏆</div>
-            <h2 style={{ margin: '6px 0' }}>全学期 5 节赶课通关！</h2>
+            <h2 style={{ margin: '6px 0' }}>全学期通关</h2>
             <p style={{ fontSize: 13, color: '#5b677e', margin: '4px 0 12px' }}>
-              加权总 GPA <strong style={{ color: '#c27210' }}>{hud.weightedGpa.toFixed(2)}</strong>（{hud.gpaRank}）
+              GPA <strong style={{ color: '#c27210' }}>{hud.weightedGpa.toFixed(2)}</strong>
             </p>
             <div className="stats-grid">
               <div className="stat-box">
                 <strong>{hud.defeatedBossIds.length}/{ALL_BOSS_CATALOG.length}</strong>
-                <span>膜服巨佬</span>
+                <span>巨佬</span>
               </div>
               <div className="stat-box">
                 <strong>{hud.stats.wallSlams}</strong>
-                <span>撞墙晕眩</span>
+                <span>撞墙</span>
               </div>
               <div className="stat-box">
                 <strong>{hud.stats.drowns}</strong>
-                <span>落水秒服</span>
+                <span>落水</span>
               </div>
               <div className="stat-box">
                 <strong>{hud.stats.friendlyFireHits}</strong>
-                <span>互膜反噬</span>
+                <span>互膜</span>
               </div>
             </div>
             <div style={{ marginTop: 16, display: 'flex', justifyContent: 'center', gap: 10 }}>
@@ -612,13 +609,13 @@ export const App: React.FC = () => {
         <div className="modal-backdrop">
           <div className="card modal-panel" style={{ maxWidth: 390, textAlign: 'center' }}>
             <div style={{ fontSize: 40 }}>😵</div>
-            <h2 style={{ margin: '6px 0' }}>心态崩了 · 本节重修</h2>
+            <h2 style={{ margin: '6px 0' }}>本节重修</h2>
             <div style={{ marginTop: 16, display: 'flex', justifyContent: 'center', gap: 10 }}>
               <button type="button" className="btn btn-primary" onClick={() => engine.retryCurrentClass()}>
-                🔄 重试本节
+                🔄 重试
               </button>
               <button type="button" className="btn" onClick={() => engine.returnToTitle()}>
-                🏠 主界面
+                🏠 主页
               </button>
             </div>
           </div>

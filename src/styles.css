@@ -1,15 +1,24 @@
 :root {
-  --ink: #2b3548;
+  --ink: #253042;
   --ink-soft: #5b677e;
   --cream: #fdfaf2;
-  --cream-2: #f4eee0;
+  --cream-2: #f3ede0;
   --accent: #3f7fd4;
   --gold: #e09326;
   --danger: #d9434e;
   --good: #359c6a;
-  --shadow: 0 3px 0 rgba(43, 53, 72, 0.13);
-  --shadow-lg: 0 8px 24px rgba(34, 44, 62, 0.18);
+  --hud-fg: #232e42;
+  --hud-fg-soft: #4e5b73;
+  --hud-shadow: 0 1px 4px rgba(255, 255, 255, 0.9), 0 0 10px rgba(255, 255, 255, 0.65);
+  --shadow: 0 3px 12px rgba(28, 39, 58, 0.1);
+  --shadow-lg: 0 18px 44px rgba(20, 30, 48, 0.2);
   --radius: 12px;
+}
+
+.dark-biome {
+  --hud-fg: #f4f7fc;
+  --hud-fg-soft: #b8c5de;
+  --hud-shadow: 0 1px 5px rgba(10, 15, 28, 0.88), 0 0 10px rgba(10, 15, 28, 0.55);
 }
 
 * {
@@ -45,13 +54,13 @@ body,
   cursor: pointer;
 }
 
-/* ─── Minimal Illustrated Cards & Buttons ─── */
+/* ─── Minimal Surfaces & Buttons ─── */
 .card {
-  background: rgba(253, 250, 242, 0.94);
-  border: 2px solid var(--ink);
+  background: rgba(253, 250, 242, 0.88);
+  border: none;
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  backdrop-filter: blur(6px);
+  backdrop-filter: blur(8px);
 }
 
 .btn {
@@ -60,24 +69,25 @@ body,
   justify-content: center;
   gap: 6px;
   padding: 8px 14px;
-  border: 2px solid var(--ink);
+  border: none;
   border-radius: 10px;
-  background: var(--cream);
+  background: rgba(253, 250, 242, 0.9);
   color: var(--ink);
   font-weight: 700;
   font-size: 13px;
   cursor: pointer;
-  box-shadow: 0 2px 0 rgba(43, 53, 72, 0.16);
-  transition: transform 0.08s ease, background 0.12s ease;
+  box-shadow: 0 2px 8px rgba(28, 39, 58, 0.1);
+  transition: transform 0.08s ease, background 0.12s ease, box-shadow 0.12s ease;
 }
 
 .btn:hover:not(:disabled) {
   background: #fff;
   transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(28, 39, 58, 0.14);
 }
 
 .btn:active:not(:disabled) {
-  transform: translateY(1px);
+  transform: translateY(0);
 }
 
 .btn:disabled {
@@ -108,6 +118,10 @@ body,
   color: #fff;
 }
 
+.btn-danger:hover:not(:disabled) {
+  background: #c23540;
+}
+
 .btn-sm {
   padding: 5px 10px;
   font-size: 12px;
@@ -115,25 +129,39 @@ body,
 }
 
 .icon-btn {
-  width: 34px;
-  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
   padding: 0;
-  font-size: 16px;
-  border-radius: 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 18px;
+  cursor: pointer;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.18));
+  transition: transform 0.1s ease, opacity 0.12s ease;
 }
 
-/* ─── Slim Top HUD Bar ─── */
+.icon-btn:hover {
+  transform: scale(1.14);
+}
+
+/* ─── Bare Floating Top HUD ─── */
 .hud-top {
   position: absolute;
-  top: 8px;
-  left: 10px;
-  right: 10px;
+  top: 10px;
+  left: 14px;
+  right: 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   pointer-events: none;
   z-index: 10;
+  color: var(--hud-fg);
+  text-shadow: var(--hud-shadow);
 }
 
 .hud-top > * {
@@ -143,129 +171,192 @@ body,
 .stat-pill {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 5px 11px;
-  height: 34px;
-  font-size: 12px;
+  gap: 12px;
+  font-size: 12.5px;
   font-weight: 800;
 }
 
 .stat-item {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   white-space: nowrap;
 }
 
 .mini-bar {
-  width: 44px;
+  width: 50px;
   height: 6px;
-  background: #e1dccd;
-  border: 1.5px solid var(--ink);
+  background: rgba(35, 46, 66, 0.22);
   border-radius: 99px;
   overflow: hidden;
+  box-shadow: 0 1px 3px rgba(255, 255, 255, 0.5);
+}
+
+.dark-biome .mini-bar {
+  background: rgba(255, 255, 255, 0.22);
+  box-shadow: none;
 }
 
 .bar-track {
   width: 100%;
-  height: 7px;
-  background: #e1dccd;
-  border: 1.5px solid var(--ink);
+  height: 6px;
+  background: rgba(43, 53, 72, 0.1);
   border-radius: 99px;
   overflow: hidden;
 }
 
 .bar-fill {
   height: 100%;
+  border-radius: 99px;
   transition: width 0.2s ease;
 }
 
 .gpa-inline {
-  padding: 1px 7px;
-  border-radius: 99px;
-  background: #fef3dc;
-  border: 1.5px solid var(--ink);
   color: #b86a0c;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 800;
 }
 
+.dark-biome .gpa-inline {
+  color: #f6bd54;
+}
+
 .buff-dot {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
-  padding: 1px 6px;
-  border-radius: 99px;
-  border: 1.5px solid var(--ink);
-  background: #fff;
 }
 
 .zone-pill {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px 12px;
-  height: 34px;
-  font-size: 12.5px;
+  gap: 9px;
+  font-size: 13.5px;
   font-weight: 800;
   white-space: nowrap;
 }
 
 .turn-badge {
-  display: inline-block;
-  padding: 1px 7px;
-  border-radius: 99px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
-  background: #e9f2fc;
   color: var(--accent);
-  border: 1.5px solid var(--ink);
+}
+
+.dark-biome .turn-badge {
+  color: #8ab8ff;
 }
 
 .turn-badge.warn {
-  background: #fff0d4;
-  color: #c76b10;
+  color: #d47112;
 }
 
 .turn-badge.over {
-  background: #fde3e5;
   color: var(--danger);
 }
 
 .hud-actions {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
 }
 
-/* ─── Slim Boss Pill (only when undefeated Boss is present) ─── */
+/* ─── Bare Floating Boss Bar ─── */
 .boss-pill {
   position: absolute;
-  top: 48px;
+  top: 40px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 4px 12px;
-  font-size: 11.5px;
+  gap: 8px;
+  font-size: 12px;
   font-weight: 800;
+  color: var(--hud-fg);
+  text-shadow: var(--hud-shadow);
   z-index: 9;
   pointer-events: none;
   white-space: nowrap;
 }
 
 .boss-intent-tag {
-  color: #c73240;
-  font-weight: 700;
+  color: #cf2e3e;
+  font-weight: 800;
+}
+
+.dark-biome .boss-intent-tag {
+  color: #ff7a88;
+}
+
+/* ─── Soul Knight Minimap (soft translucent scrim, borderless) ─── */
+.room-minimap {
+  position: absolute;
+  top: 46px;
+  right: 12px;
+  z-index: 10;
+  padding: 5px 6px 4px;
+  border-radius: 12px;
+  background: rgba(248, 245, 238, 0.62);
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.room-minimap:hover {
+  background: rgba(252, 250, 245, 0.82);
+  transform: scale(1.02);
+}
+
+.dark-biome .room-minimap {
+  background: rgba(18, 25, 42, 0.58);
+}
+
+.dark-biome .room-minimap:hover {
+  background: rgba(24, 34, 56, 0.78);
+}
+
+.minimap-head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 6px 1px;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--hud-fg-soft);
+  text-shadow: var(--hud-shadow);
+}
+
+.minimap-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 140px;
+}
+
+.minimap-svg {
+  display: block;
+  filter: drop-shadow(0 1px 4px rgba(20, 30, 48, 0.18));
+}
+
+@keyframes minimapPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.minimap-pulse-dot {
+  animation: minimapPulse 1.5s ease-in-out infinite;
 }
 
 /* ─── Compact Hover Inspector (bottom-right, appears only on hover) ─── */
 .hover-chip {
   position: absolute;
-  right: 10px;
+  right: 12px;
   bottom: 72px;
-  max-width: 224px;
-  padding: 7px 10px;
+  max-width: 220px;
+  padding: 8px 11px;
   z-index: 9;
   pointer-events: none;
 }
@@ -278,65 +369,69 @@ body,
 .inspector-sub {
   font-size: 11px;
   color: var(--ink-soft);
-  margin-top: 1px;
+  margin-top: 2px;
 }
 
 .inspector-intent {
   margin-top: 4px;
-  padding: 3px 6px;
-  border-radius: 7px;
-  background: #fde8ea;
-  border: 1.5px solid #e06a74;
   color: #b52a38;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 800;
 }
 
 .tag-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 3px;
+  gap: 6px;
   margin-top: 4px;
 }
 
 .mini-tag {
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 700;
-  padding: 1px 6px;
-  border-radius: 99px;
-  background: var(--cream-2);
-  border: 1px solid rgba(43, 53, 72, 0.22);
+  color: var(--ink-soft);
 }
 
-/* ─── Context Prompt Pill [E] ─── */
+/* ─── Bare Context Prompt [E] ─── */
 .prompt-pill {
   position: absolute;
   left: 50%;
-  bottom: 74px;
+  bottom: 72px;
   transform: translateX(-50%);
   z-index: 11;
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 5px 12px;
+  gap: 6px;
+  padding: 4px 8px;
+  border: none;
+  background: transparent;
+  color: var(--hud-fg);
+  text-shadow: var(--hud-shadow);
   cursor: pointer;
+  transition: transform 0.1s ease;
+}
+
+.prompt-pill:hover {
+  transform: translateX(-50%) scale(1.06);
 }
 
 .keycap {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 20px;
-  height: 20px;
+  min-width: 21px;
+  height: 21px;
   padding: 0 5px;
   border-radius: 5px;
   background: var(--ink);
   color: #fff;
   font-size: 10.5px;
   font-weight: 800;
+  text-shadow: none;
+  box-shadow: 0 2px 6px rgba(20, 30, 48, 0.22);
 }
 
-/* ─── Slim Bottom Skill Dock ─── */
+/* ─── Bare Floating Bottom Skill Row (no outer dock box!) ─── */
 .hud-bottom {
   position: absolute;
   left: 10px;
@@ -352,21 +447,22 @@ body,
 
 .skill-tip-pill {
   pointer-events: auto;
-  padding: 4px 10px;
-  font-size: 11.5px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 800;
   display: flex;
   align-items: center;
-  gap: 8px;
-  max-width: min(640px, 92vw);
+  gap: 7px;
+  color: var(--hud-fg);
+  text-shadow: var(--hud-shadow);
+  max-width: min(560px, 92vw);
 }
 
 .skill-dock {
   pointer-events: auto;
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 5px 7px;
+  gap: 4px;
+  padding: 2px;
   max-width: 100%;
   overflow-x: auto;
 }
@@ -380,87 +476,102 @@ body,
   width: 48px;
   height: 48px;
   padding: 0;
-  border: 2px solid var(--ink);
+  border: none;
   border-radius: 10px;
-  background: var(--cream);
+  background: transparent;
+  color: var(--hud-fg);
+  text-shadow: var(--hud-shadow);
   cursor: pointer;
   flex-shrink: 0;
-  transition: transform 0.08s ease, background 0.12s ease;
+  transition: transform 0.1s ease, background 0.12s ease, box-shadow 0.12s ease;
 }
 
 .skill-btn:hover {
-  background: #fff;
-  transform: translateY(-2px);
-}
-
-.skill-btn.selected {
-  background: #fff4d4;
-  border-color: var(--gold);
-  box-shadow: 0 0 0 2px rgba(224, 147, 38, 0.35);
+  background: rgba(255, 255, 255, 0.62);
   transform: translateY(-3px);
 }
 
+.dark-biome .skill-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.skill-btn.selected {
+  background: rgba(255, 240, 196, 0.9);
+  color: var(--ink);
+  text-shadow: none;
+  box-shadow: 0 3px 12px rgba(224, 147, 38, 0.35);
+  transform: translateY(-4px);
+}
+
 .skill-btn.active-toggle {
-  background: #e7f1fd;
-  border-color: var(--accent);
+  background: rgba(220, 236, 255, 0.85);
+  color: var(--ink);
+  text-shadow: none;
 }
 
 .skill-btn.low-focus {
-  opacity: 0.48;
+  opacity: 0.42;
 }
 
 .skill-hotkey {
   position: absolute;
   top: 2px;
-  left: 4px;
+  left: 5px;
   font-size: 9px;
   font-weight: 800;
-  color: var(--ink-soft);
+  opacity: 0.72;
   line-height: 1;
 }
 
 .skill-cost {
   position: absolute;
   top: 2px;
-  right: 4px;
+  right: 5px;
   font-size: 9px;
   font-weight: 800;
   color: var(--accent);
   line-height: 1;
 }
 
+.dark-biome .skill-cost {
+  color: #8ab8ff;
+}
+
 .skill-icon {
-  font-size: 18px;
+  font-size: 20px;
   line-height: 1;
   margin-top: 3px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.14));
 }
 
 .skill-gpa {
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 800;
-  color: var(--ink-soft);
+  opacity: 0.82;
   margin-top: 2px;
   line-height: 1;
 }
 
 .skill-gpa.awake {
   color: #c27210;
+  opacity: 1;
 }
 
-.dock-divider {
-  width: 2px;
-  height: 30px;
-  background: rgba(43, 53, 72, 0.16);
-  margin: 0 2px;
+.dark-biome .skill-gpa.awake {
+  color: #f6bd54;
+}
+
+.dock-gap {
+  width: 10px;
   flex-shrink: 0;
 }
 
-/* ─── Modals ─── */
+/* ─── Modals (single clean sheet, zero nested boxes!) ─── */
 .modal-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(28, 37, 54, 0.46);
-  backdrop-filter: blur(4px);
+  background: rgba(24, 33, 49, 0.42);
+  backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -473,7 +584,9 @@ body,
   max-width: 720px;
   max-height: 88vh;
   overflow-y: auto;
-  padding: 18px 20px;
+  padding: 22px 24px;
+  background: rgba(253, 250, 242, 0.96);
+  border-radius: 18px;
   box-shadow: var(--shadow-lg);
 }
 
@@ -481,9 +594,7 @@ body,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
-  padding-bottom: 8px;
-  border-bottom: 2px dashed rgba(43, 53, 72, 0.15);
+  margin-bottom: 14px;
 }
 
 .modal-header h2 {
@@ -491,12 +602,12 @@ body,
   font-size: 18px;
 }
 
-/* ─── Minimal Title Screen ─── */
+/* ─── Bare Floating Title Screen (no giant outer card box!) ─── */
 .title-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(240, 245, 240, 0.62);
-  backdrop-filter: blur(3px);
+  background: rgba(238, 244, 238, 0.55);
+  backdrop-filter: blur(5px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -506,11 +617,10 @@ body,
 
 .title-card {
   width: 100%;
-  max-width: 520px;
+  max-width: 400px;
   max-height: 92vh;
   overflow-y: auto;
-  padding: 24px 26px;
-  box-shadow: var(--shadow-lg);
+  padding: 16px;
   text-align: center;
 }
 
@@ -519,26 +629,21 @@ body,
   align-items: center;
   justify-content: center;
   gap: 10px;
-  margin: 4px 0 6px;
-  font-size: 30px;
-}
-
-.title-sub {
   margin: 0;
-  font-size: 13px;
-  color: var(--ink-soft);
+  font-size: 32px;
+  text-shadow: 0 2px 12px rgba(255, 255, 255, 0.85);
 }
 
 .title-cta-stack {
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  margin-top: 20px;
+  gap: 10px;
+  margin-top: 24px;
 }
 
 .title-cta-stack .btn {
   width: 100%;
-  padding: 11px 16px;
+  padding: 12px 16px;
   font-size: 14.5px;
 }
 
@@ -550,42 +655,48 @@ body,
 .custom-drawer {
   margin-top: 14px;
   padding: 14px;
-  border-radius: 12px;
-  background: var(--cream-2);
-  border: 1.5px solid rgba(43, 53, 72, 0.2);
+  border-radius: 14px;
+  background: rgba(253, 250, 242, 0.92);
+  box-shadow: var(--shadow);
   text-align: left;
 }
 
 .field-label {
   font-size: 11.5px;
   font-weight: 800;
+  color: var(--ink-soft);
   margin-bottom: 5px;
   display: block;
 }
 
 .text-input {
   width: 100%;
-  padding: 7px 10px;
-  border: 2px solid var(--ink);
+  padding: 8px 11px;
+  border: none;
   border-radius: 9px;
-  background: #fff;
+  background: rgba(43, 53, 72, 0.06);
   font-size: 13.5px;
   font-weight: 700;
   color: var(--ink);
   outline: none;
 }
 
+.text-input:focus {
+  background: #fff;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
 .dept-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 5px;
+  gap: 6px;
 }
 
 .dept-chip {
-  padding: 6px 4px;
-  border: 2px solid rgba(43, 53, 72, 0.25);
+  padding: 7px 4px;
+  border: none;
   border-radius: 9px;
-  background: #fff;
+  background: rgba(43, 53, 72, 0.05);
   cursor: pointer;
   text-align: center;
   font-size: 12px;
@@ -593,8 +704,7 @@ body,
 }
 
 .dept-chip.active {
-  border-color: var(--ink);
-  box-shadow: 0 2px 0 rgba(43, 53, 72, 0.16);
+  box-shadow: inset 0 0 0 2px currentColor;
 }
 
 .swatch-row {
@@ -607,7 +717,7 @@ body,
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  border: 2px solid var(--ink);
+  border: none;
   cursor: pointer;
 }
 
@@ -615,85 +725,207 @@ body,
   box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--gold);
 }
 
-/* ─── Atlas Map Graph ─── */
-.atlas-canvas-box {
+/* ─── 6×4 Orthogonal Room-Grid Atlas (no outer board box!) ─── */
+.atlas-region-bands {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.atlas-region-bands > div {
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.atlas-grid-board {
   position: relative;
   width: 100%;
-  height: 330px;
-  background: linear-gradient(180deg, #eef6f4, #e5eef5);
-  border: 2px solid var(--ink);
-  border-radius: 12px;
-  overflow: hidden;
+  padding: 12px 4px 6px;
 }
 
-.atlas-node {
+.atlas-corridor-svg {
   position: absolute;
+  inset: 12px 4px 6px;
+  width: calc(100% - 8px);
+  height: calc(100% - 18px);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.atlas-grid-cells {
+  position: relative;
   z-index: 2;
-  transform: translate(-50%, -50%);
-  width: 96px;
-  padding: 5px 6px;
-  border: 2px solid var(--ink);
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-rows: repeat(4, 70px);
+  gap: 14px 12px;
+}
+
+.atlas-empty-slot {
+  pointer-events: none;
+}
+
+.atlas-cell-slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.atlas-room-card {
+  width: 100%;
+  height: 54px;
+  padding: 6px 9px;
+  border: none;
   border-radius: 10px;
-  background: #fdfaf2;
+  background: #fff;
   cursor: pointer;
   text-align: left;
-  box-shadow: 0 2px 0 rgba(43, 53, 72, 0.16);
-  transition: transform 0.1s ease;
+  box-shadow: 0 2px 7px rgba(28, 39, 58, 0.08);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  transition: transform 0.1s ease, box-shadow 0.12s ease;
 }
 
-.atlas-node:hover {
-  transform: translate(-50%, -54%);
-  background: #fff;
+.atlas-room-card:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 14px rgba(28, 39, 58, 0.14);
 }
 
-.atlas-node.current {
-  background: #fff4d6;
-  border-color: var(--gold);
+.atlas-room-card.current {
+  background: #ffefc4;
+  box-shadow: inset 0 0 0 2px var(--gold), 0 3px 10px rgba(224, 147, 38, 0.2);
 }
 
-.atlas-node.locked {
-  background: #e9e3d5;
-  color: #7c8598;
-  border-color: #8892a6;
-  opacity: 1;
+.atlas-room-card.locked {
+  background: #ece6d8;
+  color: #7c879c;
+  box-shadow: none;
+  cursor: default;
 }
 
-/* ─── Transcript Grid ─── */
+.atlas-room-card.fogged {
+  background: #f2ece0;
+  color: #a3adbe;
+}
+
+.atlas-room-title {
+  font-weight: 800;
+  font-size: 11.5px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 3px;
+}
+
+.atlas-room-title > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atlas-room-meta {
+  font-size: 10px;
+  color: var(--ink-soft);
+  margin-top: 2px;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.atlas-upper-chip {
+  position: absolute;
+  top: -5px;
+  right: 2px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border: none;
+  border-radius: 99px;
+  background: #ebe4ff;
+  color: #4c35b8;
+  font-size: 9.5px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(76, 53, 184, 0.18);
+  transition: transform 0.1s ease, background 0.12s ease;
+}
+
+.atlas-upper-chip:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: #dfd4ff;
+}
+
+.atlas-upper-chip.current {
+  background: #6c5ce7;
+  color: #fff;
+}
+
+.atlas-upper-chip.locked {
+  background: #e7e3f2;
+  color: #847da3;
+  box-shadow: none;
+  cursor: default;
+}
+
+.atlas-coord-tag {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+/* ─── Transcript & Settings (bare airy layout, no sub-boxes!) ─── */
 .subject-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
+  gap: 12px 20px;
 }
 
 .subject-row {
-  padding: 10px 12px;
-  border: 2px solid rgba(43, 53, 72, 0.25);
-  border-radius: 12px;
-  background: #fff;
+  padding: 4px 2px;
 }
 
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  margin-top: 14px;
+  gap: 10px;
+  margin-top: 16px;
 }
 
 .stat-box {
-  padding: 9px;
-  border-radius: 10px;
-  background: var(--cream-2);
-  border: 1.5px solid rgba(43, 53, 72, 0.2);
+  padding: 6px 4px;
   text-align: center;
 }
 
 .stat-box strong {
   display: block;
-  font-size: 18px;
+  font-size: 20px;
 }
 
 .stat-box span {
   font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.key-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px 6px;
+  padding: 6px 0;
+}
+
+.key-grid-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
   color: var(--ink-soft);
 }
 
@@ -711,6 +943,18 @@ body,
 
 @media (max-width: 760px) {
   .mini-bar {
+    display: none;
+  }
+  .room-minimap {
+    transform: scale(0.84);
+    transform-origin: top right;
+  }
+  .atlas-grid-cells {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto;
+  }
+  .atlas-corridor-svg,
+  .atlas-empty-slot {
     display: none;
   }
   .subject-grid {
